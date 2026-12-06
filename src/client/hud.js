@@ -76,10 +76,11 @@ export class HUD {
     this.el.killfeed.prepend(d); setTimeout(() => d.classList.add('out'), 5500); setTimeout(() => d.remove(), 6200);
     while (this.el.killfeed.children.length > 6) this.el.killfeed.lastChild.remove();
   }
+  clearCenter() { clearTimeout(this._ct); this.el.center.className = ''; }
   center(big, sub = '', cls = '', dur = 2.2) {
     const c = this.el.center; c.className = 'show ' + cls; c.querySelector('.big').innerHTML = big; c.querySelector('.sub').innerHTML = sub;
     c.style.animation = 'none'; void c.offsetWidth; c.style.animation = '';
-    this.centerT = dur;
+    clearTimeout(this._ct); this._ct = setTimeout(() => { c.className = ''; }, dur * 1000);
   }
   toast(html, cls = '') {
     const d = document.createElement('div'); d.className = 'toast ' + cls; d.innerHTML = html; this.el.toasts.appendChild(d);
@@ -95,9 +96,13 @@ export class HUD {
   crosshair(spread, mode) { const c = this.el.crosshair; c.style.setProperty('--sp', (6 + spread * 260).toFixed(1) + 'px'); c.dataset.mode = mode || ''; }
   damageFlash(k = 1) { const v = this.el.vignette; v.style.opacity = Math.min(0.9, 0.35 + k * 0.4); clearTimeout(this._dv); this._dv = setTimeout(() => { v.style.opacity = 0; }, 140); }
   blind(on, secs) { this.el.blind.classList.toggle('show', on); if (on) this.el.blindnum.textContent = Math.max(0, Math.ceil(secs)); }
-  lobby(on, secs, humans, total) {
+  lobby(on, secs, humans, total, canStart) {
     this.el.lobbybox.classList.toggle('show', on);
-    if (on) { this.el.lobbynum.textContent = Math.max(0, Math.ceil(secs)); this.el.lobbysub.textContent = humans > 1 ? `${humans} players here · bots fill the rest` : 'Bots will fill empty slots'; }
+    if (on) {
+      this.el.lobbynum.textContent = Math.max(0, Math.ceil(secs));
+      const sub = (humans > 1 ? `${humans} players here · bots fill the rest` : 'Bots will fill empty slots') + (canStart ? ' · <span class="start"><kbd>Enter</kbd> start now</span>' : '');
+      if (this._lsub !== sub) { this._lsub = sub; this.el.lobbysub.innerHTML = sub; }
+    }
   }
   spectate(name) { const s = this.el.spect; s.classList.toggle('show', !!name); if (name) s.innerHTML = `SPECTATING <b>${esc(name)}</b><small>Click to switch</small>`; }
   lockHint(on) { this.el.lockhint.classList.toggle('show', on); }
@@ -166,7 +171,6 @@ export class HUD {
   }
   tauntMenu(on) { this.el.tauntmenu.classList.toggle('show', on); }
   update(dt) {
-    if (this.centerT > 0) { this.centerT -= dt; if (this.centerT <= 0) this.el.center.className = ''; }
   }
 }
 export { esc };

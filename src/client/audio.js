@@ -37,10 +37,13 @@ export function setListener(x, y, z, yaw) {
 function out(pos, vol = 1, dest) {
   const ctx = A.ctx, g = ctx.createGain(); g.gain.value = vol;
   if (pos) {
-    const dx = pos[0] - A.listener.x, dy = pos[1] - A.listener.y, dz = pos[2] - A.listener.z;
+    // accepts [x,y,z] or {x,y,z}
+    const px = pos.x ?? pos[0], py = pos.y ?? pos[1], pz = pos.z ?? pos[2];
+    if (!Number.isFinite(px) || !Number.isFinite(py) || !Number.isFinite(pz)) { g.connect(dest || A.sfx); return g; }
+    const dx = px - A.listener.x, dy = py - A.listener.y, dz = pz - A.listener.z;
     if (dx * dx + dy * dy + dz * dz > 70 * 70) return null;
     const p = ctx.createPanner(); p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = 2.5; p.rolloffFactor = 1.1; p.maxDistance = 80;
-    if (p.positionX) { p.positionX.value = pos[0]; p.positionY.value = pos[1]; p.positionZ.value = pos[2]; } else p.setPosition(pos[0], pos[1], pos[2]);
+    if (p.positionX) { p.positionX.value = px; p.positionY.value = py; p.positionZ.value = pz; } else p.setPosition(px, py, pz);
     g.connect(p); p.connect(dest || A.sfx);
   } else g.connect(dest || A.sfx);
   return g;
@@ -179,8 +182,8 @@ function schedule() {
   const ctx = A.ctx, d = A.music;
   const spb = 60 / (st.bpm * (1 + M.intensity * 0.12)) / 2; // 8th notes
   const per = st.triple ? 6 : 8;
-  if (!M.motif) { M.motif = []; for (let i = 0; i < 16; i++) M.motif.push(rnd() < 0.62 ? Math.floor(rnd() * st.scale.length) + (rnd() < 0.3 ? st.scale.length : 0) : -1); }
   while (M.next < ctx.currentTime + 0.25) {
+    if (!M.motif) { M.motif = []; for (let i = 0; i < 16; i++) M.motif.push(rnd() < 0.62 ? Math.floor(rnd() * st.scale.length) + (rnd() < 0.3 ? st.scale.length : 0) : -1); }
     const s = M.step, bar = Math.floor(s / per), pos = s % per, t = M.next + (pos % 2 ? st.swing * spb : 0);
     const deg = st.prog[bar % st.prog.length];
     const root = st.key + st.scale[deg % st.scale.length] - 12;

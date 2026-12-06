@@ -8,6 +8,6 @@ export default defineConfig({
     outDir: 'dist',
     assetsInlineLimit: 0,
     chunkSizeWarningLimit: 4000,
-    rollupOptions: { input: { main: resolve(__dirname, 'index.html') } },
+    rollupOptions: { input: { main: resolve(import.meta.dirname, 'index.html') } },
   },
 });

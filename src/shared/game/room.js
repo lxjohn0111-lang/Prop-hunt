@@ -292,9 +292,9 @@ export class GameRoom {
   _onFire(p, m) {
     if (!p.alive || p.team !== TEAM.HUNTER || this.phase !== 'hunt') return;
     const W = WEAPONS[m.w] || WEAPONS[p.weapon]; if (W.id !== p.weapon) p.weapon = W.id;
-    if (this.time < p.fireT - 0.03) return;
+    if (this.time < p.fireT - 0.1) return;   // small slack lets low-fps clients catch up within a burst
     if (W.mag) { if (p.ammo[W.id] <= 0) { this._startReload(p); return; } p.ammo[W.id]--; if (W.shellReload) p.reloadT = 0; else if (p.reloadT > 0) return; }
-    p.fireT = this.time + W.rate;
+    p.fireT = Math.max(p.fireT, this.time - 0.1) + W.rate;
     let o = m.o, d = m.d;
     if (!Array.isArray(o) || !Array.isArray(d) || !o.every(Number.isFinite) || !d.every(Number.isFinite)) return;
     // origin must be near the hunter's eye

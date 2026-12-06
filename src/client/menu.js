@@ -36,7 +36,7 @@ export class Menu {
         <label>Name</label><input type="text" maxlength="16" id="s-name" value="${esc(P.name)}"><span></span>
         <label>Graphics</label><select id="s-quality">${['auto', 'low', 'medium', 'high'].map((q) => `<option ${S.quality === q ? 'selected' : ''}>${q}</option>`).join('')}</select><span></span>
         <label>Mouse sensitivity</label><input type="range" id="s-sens" min="0.2" max="3" step="0.05" value="${S.sens}"><span id="v-sens">${S.sens.toFixed(2)}</span>
-        <label>Field of view</label><input type="range" id="s-fov" min="65" max="105" step="1" value="${S.fov}"><span id="v-fov">${S.fov}</span>
+        <label>Field of view</label><input type="range" id="s-fov" min="55" max="90" step="1" value="${S.fov}"><span id="v-fov">${S.fov}</span>
         <label>Master volume</label><input type="range" id="s-master" min="0" max="1" step="0.05" value="${S.master}"><span id="v-master">${Math.round(S.master * 100)}</span>
         <label>Music</label><input type="range" id="s-music" min="0" max="1" step="0.05" value="${S.music}"><span id="v-music">${Math.round(S.music * 100)}</span>
         <label>Effects</label><input type="range" id="s-sfx" min="0" max="1" step="0.05" value="${S.sfx}"><span id="v-sfx">${Math.round(S.sfx * 100)}</span>

@@ -25,6 +25,21 @@ function built(key, fn) {
   geoCache.set(key, g);
   return g;
 }
+// view-model copies: finer detail tiling + softer grain, because they are seen from a few centimetres away
+const fineCache = new Map();
+function fine(res) {
+  let f = fineCache.get(res); if (f) return f;
+  const tweak = (g) => {
+    if (!g) return null;
+    const c = g.clone();
+    const uv = c.getAttribute('uv'); if (uv) { const a = uv.array; for (let i = 0; i < a.length; i += 2) if (a[i] > -500) { a[i] *= 2.6; a[i + 1] *= 2.6; } }
+    const sf = c.getAttribute('surf'); if (sf) { const a = sf.array; for (let i = 2; i < a.length; i += 4) { const L = Math.floor(a[i] + 0.01); a[i] = L + (a[i] - L) * 0.45; } }
+    return c;
+  };
+  f = { ...res, geo: tweak(res.geo), glass: tweak(res.glass) };
+  fineCache.set(res, f);
+  return f;
+}
 function meshOf(res, cast = true) {
   const M = getMaterials();
   const grp = new THREE.Group();
@@ -194,14 +209,14 @@ export class ViewModel extends THREE.Group {
       b.tube([[-0.02, -0.03, -0.14], [-0.12, -0.16, 0.05], [-0.22, -0.32, 0.3]], 0.05, { m: 'fabric', c: S.suit });
       b.cyl(0.052, 0.052, 0.05, { x: -0.05, y: -0.08, z: -0.07, rx: 0.8, rz: 0.5, m: 'rubber', c: S.acc });
     });
-    this.hands = meshOf(hands, false); this.rig.add(this.hands);
-    for (const w of ['smg', 'shotgun', 'wrench']) { const g = meshOf(weaponGeo(w), false); g.visible = false; this.rig.add(g); this.guns[w] = g; }
-    this.nade = meshOf(weaponGeo('nade'), false); this.nade.visible = false; this.nade.position.set(-0.08, 0.02, -0.12); this.rig.add(this.nade);
+    this.hands = meshOf(fine(hands), false); this.rig.add(this.hands);
+    for (const w of ['smg', 'shotgun', 'wrench']) { const g = meshOf(fine(weaponGeo(w)), false); g.visible = false; this.rig.add(g); this.guns[w] = g; }
+    this.nade = meshOf(fine(weaponGeo('nade')), false); this.nade.visible = false; this.nade.position.set(-0.08, 0.02, -0.12); this.rig.add(this.nade);
     this.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; } });
     // muzzle flash: additive billboard star
     const fm = new THREE.MeshBasicMaterial({ map: flashTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: '#ffd08a' });
     this.flash = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.22), fm); this.flash.visible = false; this.flash.renderOrder = 5; this.rig.add(this.flash);
-    this.basePos = new THREE.Vector3(0.17, -0.16, -0.32);
+    this.basePos = new THREE.Vector3(0.22, -0.22, -0.47);
     this.position.copy(this.basePos).multiplyScalar(VS);
     this.t = 0; this.kick = 0; this.swap = 0; this.reload = 0; this.swing = 0; this.bobK = 0; this.flashT = 0; this.nadeT = 0;
     this.lag = new THREE.Vector2();

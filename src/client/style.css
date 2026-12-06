@@ -180,3 +180,14 @@ i.bot { font-style: normal; font-size: .65em; background: rgba(255,255,255,.15);
 #touch .tb-jump { right: 130px; bottom: 40px; } #touch .tb-use { right: 30px; bottom: 30px; } #touch .tb-taunt { right: 130px; bottom: 130px; } #touch .tb-alt { right: 210px; bottom: 60px; } #touch .tb-reload { right: 30px; bottom: 230px; } #touch .tb-swap { right: 110px; bottom: 220px; } #touch .tb-menu { left: 12px; top: 60px; width: 46px; height: 46px; font-size: 20px; line-height: 42px; }
 #touch[data-team="prop"] .tb-fire { background: rgba(53,208,186,.5); } #touch[data-team="prop"] .tb-reload, #touch[data-team="prop"] .tb-swap { display: none; } #touch[data-team="hunter"] .tb-taunt { display: none; }
 @media (max-width: 700px) { #hud { font-size: 11px; } .vopts { flex-direction: column; } .sbc { grid-template-columns: 1fr; } .how { grid-template-columns: 1fr; } }
+
+/* team-coloured variants used by the game core */
+#center.hunter .big { color: var(--hunter); } #center.prop .big { color: var(--prop); }
+.toast.prop { color: var(--prop); } .toast.hunter { color: var(--hunter); } .toast.gold { color: var(--gold); border: 2px solid rgba(255,210,63,.5); }
+.toast small { opacity: .7; font-weight: normal; }
+.kf b.hunter { color: var(--hunter); } .kf b.prop { color: var(--prop); } .kf.sys { font-weight: normal; opacity: .9; } .kf small { opacity: .7; font-weight: normal; }
+.kfw { font-style: normal; font: 900 .7em var(--heavy); padding: 2px 6px; margin: 0 6px; border-radius: 5px; background: rgba(255,255,255,.14); letter-spacing: .04em; vertical-align: 1px; }
+.dn.hit { color: #fff3a0; }
+.tag.reveal { color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+#badge .off { display: inline-block; padding: 3px 9px; border-radius: 8px; background: rgba(0,0,0,.45); font: 900 .72em var(--heavy); letter-spacing: .1em; opacity: .75; }
+.lh .start { color: var(--gold); }

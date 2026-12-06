@@ -29,7 +29,7 @@ export class FX {
     this.glow = new THREE.InstancedMesh(bg, new THREE.MeshBasicMaterial({ toneMapped: false }), 300);
     this.glow.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(300 * 3), 3);
     this.glow.frustumCulled = false; this.glow.count = 0; scene.add(this.glow);
-    this.parts = []; this.sparks = [];
+    this.parts = []; this.sparkL = [];
     // puffs
     const pg = new THREE.PlaneGeometry(1, 1);
     this.puffM = new THREE.InstancedMesh(pg, new THREE.MeshBasicMaterial({ map: softTex(), transparent: true, depthWrite: false, opacity: 0.55 }), MAXPUFF);
@@ -65,9 +65,9 @@ export class FX {
   confetti(x, y, z, n = 40) { this.debris(x, y, z, n, ['#ff4d6d', '#ffd23f', '#3bceac', '#4d96ff', '#b388eb', '#ff8c42'], { flat: true, size: 0.08, speed: 3.5, up: 5, life: 2.2, g: 6 }); }
   sparks(x, y, z, n = 6, col = '#ffd27a', nx = 0, ny = 1, nz = 0) {
     for (let i = 0; i < n; i++) {
-      if (this.sparks.length >= 300) this.sparks.shift();
+      if (this.sparkL.length >= 300) this.sparkL.shift();
       const sp = 3 + Math.random() * 5;
-      this.sparks.push({ x, y, z, vx: (nx + (Math.random() - 0.5) * 1.6) * sp, vy: (ny + (Math.random() - 0.3) * 1.6) * sp, vz: (nz + (Math.random() - 0.5) * 1.6) * sp, life: 0.12 + Math.random() * 0.2, t: 0, c: new THREE.Color(col).multiplyScalar(3), s: 0.02 + Math.random() * 0.02 });
+      this.sparkL.push({ x, y, z, vx: (nx + (Math.random() - 0.5) * 1.6) * sp, vy: (ny + (Math.random() - 0.3) * 1.6) * sp, vz: (nz + (Math.random() - 0.5) * 1.6) * sp, life: 0.12 + Math.random() * 0.2, t: 0, c: new THREE.Color(col).multiplyScalar(3), s: 0.02 + Math.random() * 0.02 });
     }
   }
   puff(x, y, z, n = 6, col = '#e8e4dc', o = {}) {
@@ -115,7 +115,7 @@ export class FX {
     this.pm.count = n; this.pm.instanceMatrix.needsUpdate = true; if (this.pm.instanceColor) this.pm.instanceColor.needsUpdate = true;
     // sparks (stretched along velocity)
     n = 0;
-    for (const p of this.sparks) {
+    for (const p of this.sparkL) {
       p.t += dt; if (p.t >= p.life) continue;
       p.vy -= 9 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       _v.set(p.vx, p.vy, p.vz); const sp = _v.length(); _v.normalize();
@@ -124,7 +124,7 @@ export class FX {
       this.glow.setMatrixAt(n, _m); this.glow.setColorAt(n, p.c); n++;
       if (n >= 300) break;
     }
-    this.sparks = this.sparks.filter((p) => p.t < p.life);
+    this.sparkL = this.sparkL.filter((p) => p.t < p.life);
     this.glow.count = n; this.glow.instanceMatrix.needsUpdate = true; if (this.glow.instanceColor) this.glow.instanceColor.needsUpdate = true;
     // puffs (billboards)
     n = 0; const cq = camera.quaternion;
@@ -173,5 +173,5 @@ export class FX {
   objects() { return [this.pm, this.glow, this.puffM, this.noteM, this.trM, this.decM, this.flashL]; }
   detach() { for (const o of this.objects()) if (o.parent) o.parent.remove(o); }
   attach(scene) { this.detach(); this.scene = scene; for (const o of this.objects()) scene.add(o); }
-  clear() { this.parts = []; this.sparks = []; this.puffs = []; this.notes = []; this.tracers = []; this.clearDecals(); }
+  clear() { this.parts = []; this.sparkL = []; this.puffs = []; this.notes = []; this.tracers = []; this.clearDecals(); }
 }

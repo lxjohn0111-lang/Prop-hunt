@@ -13,7 +13,7 @@ const P = {
   name: ADJ[Math.floor(Math.random() * ADJ.length)] + NOUN[Math.floor(Math.random() * NOUN.length)] + Math.floor(Math.random() * 90 + 10),
   xp: 0, level: 1, coins: 0, skin: 0, hat: 0, skins: [0], hats: [0],
   stats: { rounds: 0, wins: 0, kills: 0, survived: 0, found: 0 },
-  settings: { quality: 'auto', sens: 1.0, fov: 80, master: 0.8, music: 0.45, sfx: 0.9, invertY: false, tpCam: 1 },
+  settings: { quality: 'auto', sens: 1.0, fov: 68, master: 0.8, music: 0.45, sfx: 0.9, invertY: false, tpCam: 1 },
   tutorialDone: { prop: false, hunter: false },
 };
 export const Profile = P;
