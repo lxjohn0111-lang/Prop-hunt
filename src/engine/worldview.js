@@ -195,6 +195,7 @@ export class WorldView {
         let d = dx * dx + dy * dy + dz * dz;
         const dot = (dx * f.x + dz * f.z);
         if (dot < -2) d *= 2.5; // behind the camera matters less
+        if (dy > 2.4 || dy < -2.6) d *= 5; // other storeys rarely light this one
         scored.push([d, l]);
       }
       scored.sort((a, b) => a[0] - b[0]);

@@ -37,7 +37,7 @@ export class NavGrid {
       for (const t of tops) {
         if (n >= L) break;
         if (t - last < 0.25) continue;
-        if (!w.isFree(x, t + 0.02, z, 0.03, 0.26)) continue; // something solid right on top
+        if (!w.isFree(x, t + 0.02, z, 0.004, 0.1)) continue; // something solid right on top
         if (w.isFree(x, t + 0.3, z, r, this.height - 0.3)) { this.h[n * N + c] = t; n++; last = t; }
       }
     }

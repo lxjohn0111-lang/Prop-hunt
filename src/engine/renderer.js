@@ -98,8 +98,8 @@ void main() { gl_FragColor = vec4(texture2D(tA, vUv).rgb + texture2D(tB, vUv).rg
 
 export const QUALITY = {
   low: { pr: 0.75, post: false, shadows: false, shadow: 512, msaa: 0, bloom: false, lights: 3 },
-  medium: { pr: 1.0, post: true, shadows: true, shadow: 1024, msaa: 2, bloom: false, lights: 6 },
-  high: { pr: 1.5, post: true, shadows: true, shadow: 2048, msaa: 4, bloom: true, lights: 8 },
+  medium: { pr: 1.0, post: true, shadows: true, shadow: 1024, msaa: 2, bloom: false, lights: 8 },
+  high: { pr: 1.5, post: true, shadows: true, shadow: 2048, msaa: 4, bloom: true, lights: 12 },
 };
 
 export class Renderer {

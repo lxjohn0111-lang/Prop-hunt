@@ -9,9 +9,15 @@ import diner from './diner.js';
 import toys from './toys.js';
 import camp from './camp.js';
 import pirate from './pirate.js';
+import space from './space.js';
+import manor from './manor.js';
+import museum from './museum.js';
+import lobby from './lobby.js';
 
-export const MAP_DEFS = [office, house, market, warehouse, school, diner, toys, camp, pirate];
+export const MAP_DEFS = [office, house, market, warehouse, school, diner, toys, camp, pirate, space, manor, museum, lobby];
 export const MAP_IDS = MAP_DEFS.map((d) => d.id);
+export const PLAY_MAPS = MAP_DEFS.filter((d) => !d.lobby).map((d) => d.id);
+export const LOBBY_MAP = 'lobby';
 const cache = new Map();
 export function buildMap(id) {
   if (cache.has(id)) return cache.get(id);
