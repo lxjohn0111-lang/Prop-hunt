@@ -1,0 +1,14 @@
+export { PROPS } from './registry.js';
+import './common.js';
+import './office.js';
+import './house.js';
+import './market.js';
+import './warehouse.js';
+import './school.js';
+import './diner.js';
+import './toys.js';
+import './camp.js';
+import './pirate.js';
+import './space.js';
+import './manor.js';
+import './museum.js';
