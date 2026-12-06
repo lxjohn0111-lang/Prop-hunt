@@ -127,7 +127,7 @@ async function boot() {
     }
   };
   requestAnimationFrame(loop);
-  window.__game = game;
+  window.__game = game; window.__menu = menu;
 }
 
 boot().catch((e) => { console.error(e); hud.loading(true, 'Something went wrong', String(e && e.message || e), 0); });

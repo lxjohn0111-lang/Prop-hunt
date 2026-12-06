@@ -24,7 +24,7 @@ export class Input {
     addEventListener('wheel', (e) => { if (this.locked) this.wheel += Math.sign(e.deltaY); }, { passive: true });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointerlockchange', () => { if (!this.locked) { this.keys.clear(); this.m0 = this.m2 = false; this.onUnlock && this.onUnlock(); } else this.onLock && this.onLock(); });
-    if (this.isTouch) this._touchUI();
+    if (this.isTouch) { this._touchUI(); document.body.classList.add('touch'); }
   }
   get locked() { return document.pointerLockElement === this.canvas || this.isTouch || !!this.forceLock; }
   requestLock() { if (this.isTouch) return; try { const p = this.canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { this.canvas.requestPointerLock(); } catch (e) { /* */ } }); } catch (e) { try { this.canvas.requestPointerLock(); } catch (e2) { /* */ } } }

@@ -204,7 +204,8 @@ export class Game {
     if (M.team === TEAM.HUNTER) { const w = WIDX[e.wi] || 'smg'; if (this.now - this.weaponSwitchT > 0.6 || this.weaponSwitchT === undefined) this.weapon = w; }
     if (M.alive && (M.team !== wasTeam || !wasAlive || M.dis !== wasDis)) this._setHull();
     if (wasAlive && !M.alive) { this.deathT = this.now; this.deathPos = { x: this.body.x, y: this.body.y, z: this.body.z }; }
-    if (M.team !== wasTeam) { this.input.setTouchMode(M.team === TEAM.HUNTER ? 'hunter' : 'prop'); this.lock = false; }
+    if (M.team !== wasTeam) this.lock = false;
+    const tm = M.team === TEAM.HUNTER ? 'hunter' : 'prop'; if (this.touchMode !== tm) { this.touchMode = tm; this.input.setTouchMode(tm); }
   }
   _setHull() {
     const b = this.body, M = this.me;
@@ -419,7 +420,7 @@ export class Game {
     const H = this.hud, M = this.me;
     if (prev === 'end') H.roundEnd(null);
     if (prev === 'vote') { H.vote(null); this.voteOpts = null; this.myVote = null; }
-    if (ph === 'lobby') { H.help('<b>Welcome to PROP PANIC!</b><br>Click any object to <b>become it</b>. <kbd>F</kbd> taunts. The match starts when the countdown hits zero — bots fill empty seats.', 8); }
+    if (ph === 'lobby') { H.help(this.input.isTouch ? '<b>Welcome to PROP PANIC!</b><br>Look at an object and tap ✋ to <b>become it</b>. ♪ taunts. The match starts soon — bots fill empty seats.' : '<b>Welcome to PROP PANIC!</b><br>Click any object to <b>become it</b>. <kbd>F</kbd> taunts. The match starts when the countdown hits zero — bots fill empty seats.', 8); }
     if (ph === 'load') {
       this.roundKills = 0;
       for (const d of this.decoys.values()) d.removeFromParent(); this.decoys.clear();
@@ -637,7 +638,7 @@ export class Game {
   _hunterActions(dt, ctl) {
     const inp = this.input, M = this.me, W = WEAPONS[this.weapon];
     this.ads += ((ctl && inp.m2 && this.weapon !== 'wrench' ? 1 : 0) - this.ads) * Math.min(1, dt * 12);
-    if (!ctl) return;
+    if (!ctl || this.phase === 'vote' || this.phase === 'end') return;
     let sw = null;
     if (inp.hit('Digit1')) sw = 'smg'; if (inp.hit('Digit2')) sw = 'shotgun'; if (inp.hit('Digit3')) sw = 'wrench';
     if (inp.hit('KeyQ')) sw = this.lastWeapon;
@@ -847,7 +848,7 @@ export class Game {
     H.setTop(ph, this.tl, this.mapName || '', hA, hT, pA, pT);
     const W = WEAPONS[this.weapon];
     H.setMe({ team: M.team, hp: M.hp, maxHp: M.mx, disguise: M.dis ? propName(M.dis) : '', weapon: this.weapon, ammo: this._ammo(), mag: W.mag, wname: W.name, nades: M.n, decoys: M.dc, tauntCd: M.tc, lock: this.lock, alive: M.alive, reloading: this._reloading(), lobby: ph === 'lobby' });
-    H.lobby(ph === 'lobby' && !this.attract, this.tl, humans, this.ents.size, !!(this.net && this.net.offline));
+    H.lobby(ph === 'lobby' && !this.attract, this.tl, humans, this.ents.size, !!(this.net && this.net.offline) && !this.input.isTouch);
     const blind = M.alive && M.team === TEAM.HUNTER && (ph === 'hide' || ph === 'load');
     H.blind(blind && !this.attract, ph === 'load' ? this.tl + PHASE_TIME.hide : this.tl);
     this.R.grade.blind += ((blind ? 1 : 0) - this.R.grade.blind) * Math.min(1, dt * 6);
