@@ -36,7 +36,7 @@ export function stepCharacter(world, body, input, dt, opts) {
   if (hs > cap) { body.vx *= cap / hs; body.vz *= cap / hs; }
 
   if (input.jump && body.onGround) { body.vy = PHYS.jumpVel * (input.jumpMul || 1); body.onGround = false; body.jumped = true; }
-  body.vy -= PHYS.gravity * dt;
+  body.vy -= (input.grav ?? PHYS.gravity) * dt;
   if (body.vy < -40) body.vy = -40;
 
   moveBody(world, body, dt, opts);

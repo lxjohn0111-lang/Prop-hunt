@@ -137,6 +137,11 @@ def('neon_diner', { name: 'Neon Sign', tags: ['diner'], deco: true, wall: true }
   b.box(1.2, 0.5, 0.04, { y: 0.25, m: 'paint', c: '#16202b' });
   b.box(1.1, 0.42, 0.006, { y: 0.25, z: 0.022, m: 'screen', c: '#fff', e: 1.2, tex: 'sign_diner' });
 });
+def('neon_panic', { name: 'Neon Sign', tags: ['lobby'], deco: true, wall: true }, (b) => {
+  b.box(3.0, 1.1, 0.06, { y: 0.55, m: 'paint', c: '#14161c', bevel: 0.02 });
+  b.box(2.8, 0.95, 0.008, { y: 0.55, z: 0.034, m: 'screen', c: '#fff', e: 1.4, tex: 'logo_panic' });
+  for (const x of [-1.45, 1.45]) b.cyl(0.012, 0.012, 0.5, { x, y: 1.3, m: 'metal', c: '#333' });
+});
 def('burger_poster', { name: 'Burger Poster', tags: ['diner'], deco: true, wall: true }, (b) => { b.box(0.52, 0.72, 0.006, { y: 0.36, m: 'paper', c: '#fff', tex: 'burger_poster' }); });
 def('cake_stand', { name: 'Cake Stand', tags: ['diner', 'house'] }, (b) => {
   b.lathe([[0, 0], [0.08, 0], [0.02, 0.03], [0.02, 0.12], [0.16, 0.13], [0.16, 0.14], [0, 0.14]], { m: 'glass', c: '#fff' });

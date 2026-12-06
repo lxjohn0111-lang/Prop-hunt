@@ -1,0 +1,69 @@
+// Keyboard + mouse (pointer lock) + touch controls. Touch maps onto the same virtual key codes.
+export class Input {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.keys = new Set(); this.hits = new Set();
+    this.dx = 0; this.dy = 0; this.wheel = 0;
+    this.m0 = false; this.m2 = false; this.m0hit = false; this.m2hit = false;
+    this.enabled = true;
+    this.isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window && navigator.maxTouchPoints > 0;
+    this.move = { x: 0, y: 0 };
+    addEventListener('keydown', (e) => {
+      if (e.repeat) return;
+      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code) && this.enabled) e.preventDefault();
+      this.keys.add(e.code); this.hits.add(e.code);
+    });
+    addEventListener('keyup', (e) => { this.keys.delete(e.code); });
+    addEventListener('blur', () => { this.keys.clear(); this.m0 = this.m2 = false; });
+    canvas.addEventListener('mousedown', (e) => {
+      if (!this.locked && !this.isTouch) { this.requestLock(); return; }
+      if (e.button === 0) { this.m0 = true; this.m0hit = true; } if (e.button === 2) { this.m2 = true; this.m2hit = true; }
+    });
+    addEventListener('mouseup', (e) => { if (e.button === 0) this.m0 = false; if (e.button === 2) this.m2 = false; });
+    addEventListener('mousemove', (e) => { if (this.locked) { this.dx += e.movementX || 0; this.dy += e.movementY || 0; } });
+    addEventListener('wheel', (e) => { if (this.locked) this.wheel += Math.sign(e.deltaY); }, { passive: true });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.addEventListener('pointerlockchange', () => { if (!this.locked) { this.keys.clear(); this.m0 = this.m2 = false; this.onUnlock && this.onUnlock(); } else this.onLock && this.onLock(); });
+    if (this.isTouch) this._touchUI();
+  }
+  get locked() { return document.pointerLockElement === this.canvas || this.isTouch; }
+  requestLock() { if (this.isTouch) return; try { const p = this.canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { this.canvas.requestPointerLock(); } catch (e) { /* */ } }); } catch (e) { try { this.canvas.requestPointerLock(); } catch (e2) { /* */ } } }
+  exitLock() { if (document.pointerLockElement) document.exitPointerLock(); }
+  down(c) { return this.enabled && this.keys.has(c); }
+  hit(c) { return this.enabled && this.hits.has(c); }
+  look() { const r = { x: this.dx, y: this.dy }; this.dx = 0; this.dy = 0; return r; }
+  endFrame() { this.hits.clear(); this.m0hit = false; this.m2hit = false; this.wheel = 0; }
+  axes() {
+    if (!this.enabled) return { f: 0, r: 0 };
+    let f = (this.keys.has('KeyW') || this.keys.has('ArrowUp') || this.keys.has('KeyZ') ? 1 : 0) - (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0);
+    let r = (this.keys.has('KeyD') || this.keys.has('ArrowRight') ? 1 : 0) - (this.keys.has('KeyA') || this.keys.has('ArrowLeft') || this.keys.has('KeyQ') && false ? 1 : 0);
+    if (this.isTouch && (this.move.x || this.move.y)) { f = -this.move.y; r = this.move.x; }
+    return { f, r };
+  }
+
+  // ---------------------------------------------------------------- touch
+  _touchUI() {
+    const root = document.createElement('div'); root.id = 'touch'; document.body.appendChild(root);
+    root.innerHTML = `<div class="tz-move"><div class="tz-base"><div class="tz-knob"></div></div></div><div class="tz-look"></div>
+      <div class="tb tb-fire" data-k="Mouse0">●</div><div class="tb tb-jump" data-k="Space">⤒</div><div class="tb tb-use" data-k="KeyE">✋</div>
+      <div class="tb tb-taunt" data-k="KeyF">♪</div><div class="tb tb-alt" data-k="KeyG">✦</div><div class="tb tb-reload" data-k="KeyR">⟳</div><div class="tb tb-swap" data-k="KeyQ">⇄</div><div class="tb tb-menu" data-k="Escape">☰</div>`;
+    this.touchRoot = root;
+    const base = root.querySelector('.tz-base'), knob = root.querySelector('.tz-knob'), mz = root.querySelector('.tz-move'), lz = root.querySelector('.tz-look');
+    let mid = null, mcx = 0, mcy = 0; const lookT = new Map();
+    mz.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; mid = t.identifier; mcx = t.clientX; mcy = t.clientY; base.style.left = (mcx - 60) + 'px'; base.style.top = (mcy - 60) + 'px'; base.classList.add('on'); e.preventDefault(); }, { passive: false });
+    const mmove = (e) => { for (const t of e.changedTouches) if (t.identifier === mid) { let x = (t.clientX - mcx) / 50, y = (t.clientY - mcy) / 50; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.move.x = x; this.move.y = y; knob.style.transform = `translate(${x * 40}px,${y * 40}px)`; } e.preventDefault(); };
+    const mend = (e) => { for (const t of e.changedTouches) if (t.identifier === mid) { mid = null; this.move.x = this.move.y = 0; knob.style.transform = ''; base.classList.remove('on'); } };
+    mz.addEventListener('touchmove', mmove, { passive: false }); mz.addEventListener('touchend', mend); mz.addEventListener('touchcancel', mend);
+    lz.addEventListener('touchstart', (e) => { for (const t of e.changedTouches) lookT.set(t.identifier, [t.clientX, t.clientY]); e.preventDefault(); }, { passive: false });
+    lz.addEventListener('touchmove', (e) => { for (const t of e.changedTouches) { const p = lookT.get(t.identifier); if (!p) continue; this.dx += (t.clientX - p[0]) * 2.2; this.dy += (t.clientY - p[1]) * 2.2; p[0] = t.clientX; p[1] = t.clientY; } e.preventDefault(); }, { passive: false });
+    const lend = (e) => { for (const t of e.changedTouches) lookT.delete(t.identifier); };
+    lz.addEventListener('touchend', lend); lz.addEventListener('touchcancel', lend);
+    for (const b of root.querySelectorAll('.tb')) {
+      const k = b.dataset.k;
+      b.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); b.classList.add('on'); if (k === 'Mouse0') { this.m0 = true; this.m0hit = true; } else { this.keys.add(k); this.hits.add(k); } }, { passive: false });
+      const up = (e) => { e.preventDefault(); b.classList.remove('on'); if (k === 'Mouse0') this.m0 = false; else this.keys.delete(k); };
+      b.addEventListener('touchend', up, { passive: false }); b.addEventListener('touchcancel', up, { passive: false });
+    }
+  }
+  setTouchMode(team) { if (this.touchRoot) this.touchRoot.dataset.team = team; }
+}

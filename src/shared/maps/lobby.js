@@ -14,8 +14,7 @@ export default {
     // stage with neon sign
     m.box(4, 0, 0.1, 14, 0.5, 3, 'dark_floor', { bevel: 0.02 });
     m.box(4, 0.5, 0.15, 14, 0.52, 0.4, 'red_paint', { solid: false });
-    m.box(5.5, 1.6, 0.12, 12.5, 2.9, 0.22, 'black', { solid: false, bevel: 0.03 });
-    m.box(6, 1.9, 0.22, 12, 2.6, 0.26, 'glow_warm', { solid: false, bevel: 0.02 });
+    m.onWall('neon_panic', 'n', 9, 0, 1.55);
     m.light(9, 2.2, 1.2, '#ff7ab8', 1.4, 7);
     m.stairs(2.6, 1, 4, 3, 'e', 0, 0.5, 'dark_floor', 2);
     m.prop('jukebox', 13.5, 0.7, 0, { y: 0.5 }); m.prop('guitar', 11.5, 1.0, 0.3, { y: 0.5 }); m.prop('toy_drum', 6.5, 1.2, 0, { y: 0.5 });
