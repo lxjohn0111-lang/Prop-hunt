@@ -1,8 +1,16 @@
 // Map registry. buildMap(id) -> finished MapKit (deterministic: same on server and client)
 import { MapKit } from './mapkit.js';
 import office from './office.js';
+import house from './house.js';
+import market from './market.js';
+import warehouse from './warehouse.js';
+import school from './school.js';
+import diner from './diner.js';
+import toys from './toys.js';
+import camp from './camp.js';
+import pirate from './pirate.js';
 
-export const MAP_DEFS = [office];
+export const MAP_DEFS = [office, house, market, warehouse, school, diner, toys, camp, pirate];
 export const MAP_IDS = MAP_DEFS.map((d) => d.id);
 const cache = new Map();
 export function buildMap(id) {

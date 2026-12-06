@@ -44,8 +44,8 @@ const FRAG_COLOR = /* glsl */`
   float dLayer = floor( vSurf.z + 0.01 );
   float dStr = clamp( ( vSurf.z - dLayer ) / 0.9, 0.0, 1.0 );
   vec2 dUv = vDUv;
-  float dLabel = step( 9.0, dUv.x );
-  vec2 lUv = dUv - vec2( 10.0, 0.0 );
+  float dLabel = step( dUv.x, -500.0 );
+  vec2 lUv = dUv + vec2( 1000.0, 0.0 );
   dUv = mix( dUv, lUv * 6.0, dLabel );
   float dH = texture( uDetail, vec3( dUv, dLayer ) ).r;
   float dMicro = texture( uDetail, vec3( dUv * 5.37 + 0.31, 1.0 ) ).r;
@@ -79,7 +79,7 @@ function patch(mat, key, opts = {}) {
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.y;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   {
-    vec2 dHdxy = vec2( dFdx( dH ), dFdy( dH ) ) * uBump * ( 1.0 - dLabel * 0.7 ) * ( 0.15 + dStr * 1.6 );
+    vec2 dHdxy = vec2( dFdx( dH ), dFdy( dH ) ) * uBump * ( 1.0 - dLabel * 0.7 ) * ( 0.15 + dStr * 1.6 ) * ( 1.0 - 0.85 * smoothstep( 3.0, 16.0, length( vViewPosition ) ) );
     normal = ppPerturb( - vViewPosition, normal, dHdxy, faceDirection );
   }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += baseCol * vSurf.w * uEmis;');

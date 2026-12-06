@@ -14,6 +14,9 @@ const map = buildMap(P.get('map') || 'office');
 const wv = new WorldView(R, map);
 Object.assign(R.grade, map.env.grade || {});
 if (map.env.exposure) R.grade.exposure = map.env.exposure;
+const hide = (P.get('hide') || '').split(',');
+wv.scene.traverse((o) => { if (hide.includes('props') && o.isInstancedMesh) o.visible = false; if (hide.includes('statics') && o.isMesh && !o.isInstancedMesh && o !== wv.skyMesh) o.visible = false; if (hide.includes('sky') && o === wv.skyMesh) o.visible = false; });
+const only = P.get('only'); if (only) wv.scene.traverse((o) => { if (o.isInstancedMesh) o.visible = wv.instanced.some((x) => x.type === only && (x.om === o || x.gm === o)); });
 const cam = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 500);
 let [x, y, z, yaw, pitch] = (P.get('cam') || '').split(',').map(Number);
 if (!P.get('cam')) { const s = map.spawns.prop[0] || [0, 0, 0]; x = s[0]; y = s[1] + 1.6; z = s[2]; yaw = 0; pitch = -0.1; }

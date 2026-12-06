@@ -160,3 +160,29 @@ def('balloon_bunch', { name: 'Balloons', tags: ['market', 'toys', 'diner'] }, (b
     b.cone(0.02, 0.03, { x: top[0], y: top[1] - 0.18, z: top[2], rx: Math.PI, m: 'gloss', c: cols[i] });
   }
 });
+
+// ---------------------------------------------------------------- shelf stock rows (decor, not disguisable)
+// 1m long rows of merchandise built from the real product models, used to fill store shelves cheaply.
+import { PROPS as ALL } from './registry.js';
+const STOCK = {
+  cereal: [['cereal_box_0', 'cereal_box_1', 'cereal_box_2', 'cereal_box_3', 'cereal_box_4'], 5],
+  soup: [['soup_can_0', 'soup_can_1', 'soup_can_2', 'soup_can_3'], 9],
+  soda: [['soda_can_0', 'soda_can_1', 'soda_can_2', 'soda_can_3'], 12],
+  sauce: [['ketchup_bottle', 'mustard_bottle'], 10],
+  chips: [['chips_bag'], 5],
+  milk: [['milk_carton'], 9],
+  detergent: [['detergent'], 5],
+  tp: [['toilet_paper_pack'], 2],
+  cookies: [['cookie_pack', 'egg_carton'], 4],
+  flour: [['flour_bag', 'bread_loaf'], 5],
+};
+for (const [name, [items, n]] of Object.entries(STOCK)) {
+  def('stock_' + name, { name: 'Shelf Stock', tags: ['market_stock'], deco: true, solid: false, push: false }, (b, r) => {
+    b.segK = 0.35;
+    for (let row = 0; row < 2; row++) for (let i = 0; i < n; i++) {
+      if (r() < 0.08) continue;
+      const t = items[Math.floor(r() * items.length)];
+      b.at({ x: -0.5 + (i + 0.5) / n, z: 0.08 - row * 0.17, ry: (r() - 0.5) * 0.12 }, () => ALL[t].build(b, r));
+    }
+  });
+}

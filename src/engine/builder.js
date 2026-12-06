@@ -172,24 +172,25 @@ export class ModelBuilder {
   box(w, h, d, o = {}) { this._add(bevelBox(w, h, d, this._bev(o, [w, h, d])), o, 'box', [w, h, d]); }
   // cylinder: rt, rb radii, h height
   cyl(rt, rb, h, o = {}) {
-    const seg = o.seg || Math.max(8, Math.min(32, Math.round(Math.max(rt, rb) * 90 + 10)));
+    const seg = this._sk(o.seg || Math.max(8, Math.min(32, Math.round(Math.max(rt, rb) * 90 + 10))));
     const b = o.bevel !== undefined ? o.bevel : Math.min(0.012, Math.max(0.002, Math.min(Math.max(rt, rb), h) * 0.12));
     this._add(bevelCyl(rt, rb, h, seg, b, o.caps || 'both', o.arc || Math.PI * 2), o, 'cyl', [Math.max(rt, rb), h]);
   }
+  _sk(n) { return this.segK === 1 || !this.segK ? n : Math.max(5, Math.round(n * this.segK)); }
   cone(r, h, o = {}) { this.cyl(o.rt || 0, r, h, o); }
   sphere(r, o = {}) {
-    const ws = o.seg || Math.max(10, Math.min(28, Math.round(r * 80 + 10)));
+    const ws = this._sk(o.seg || Math.max(10, Math.min(28, Math.round(r * 80 + 10))));
     const geo = new THREE.SphereGeometry(r, ws, o.hseg || Math.max(6, Math.round(ws * 0.66)), o.p0 || 0, o.pl || Math.PI * 2, o.t0 || 0, o.tl || Math.PI);
     this._add(fromThree(geo, 20, o.flat), o, 'sph', [r]);
   }
   torus(R, r, o = {}) {
-    const geo = new THREE.TorusGeometry(R, r, o.rseg || 8, o.seg || Math.max(12, Math.round(R * 60 + 12)), o.arc || Math.PI * 2);
+    const geo = new THREE.TorusGeometry(R, r, this._sk(o.rseg || 8), this._sk(o.seg || Math.max(12, Math.round(R * 60 + 12))), o.arc || Math.PI * 2);
     this._add(fromThree(geo, 21), o, 'tor', [R, r]);
   }
   // points: [[r, y], ...] from bottom to top
   lathe(points, o = {}) {
     const pts = points.map(([r, y]) => new THREE.Vector2(Math.max(0, r), y));
-    const geo = new THREE.LatheGeometry(pts, o.seg || 24, o.p0 || 0, o.arc || Math.PI * 2);
+    const geo = new THREE.LatheGeometry(pts, this._sk(o.seg || 24), o.p0 || 0, o.arc || Math.PI * 2);
     this._add(fromThree(geo, 10, o.flat), o, 'cyl', [Math.max(...points.map((p) => p[0])), points[points.length - 1][1] - points[0][1]]);
   }
   capsule(r, len, o = {}) {
@@ -283,16 +284,16 @@ export class ModelBuilder {
             const P = [x, y, z];
             const hu = Math.max(1e-6, H[tu] - bev), hv = Math.max(1e-6, H[tv] - bev);
             const fu = (P[tu] * su / hu) * 0.5 + 0.5, fv = (P[tv] * sv / hv) * 0.5 + 0.5;
-            u = 10 + rect[0] + (rect[2] - rect[0]) * fu; w = rect[1] + (rect[3] - rect[1]) * fv; isLabel = true;
+            u = -1000 + rect[0] + (rect[2] - rect[0]) * fu; w = rect[1] + (rect[3] - rect[1]) * fv; isLabel = true;
           }
         } else if (kind !== 'box' && (f === 10 || f === 20 || f === 22) && texFaces === 'side') {
           let ang = Math.atan2(x, z); if (ang < 0) ang += Math.PI * 2;
           const fu = o.texWrap ? ((ang / (Math.PI * 2)) * o.texWrap) % 1 : ang / (Math.PI * 2);
           const fv = (y - ymin) / Math.max(1e-6, ymax - ymin);
-          u = 10 + rect[0] + (rect[2] - rect[0]) * fu; w = rect[1] + (rect[3] - rect[1]) * fv; isLabel = true;
+          u = -1000 + rect[0] + (rect[2] - rect[0]) * fu; w = rect[1] + (rect[3] - rect[1]) * fv; isLabel = true;
         } else if (kind !== 'box' && f === 11 && texFaces === 'top') {
           const R = dims[0];
-          u = 10 + rect[0] + (rect[2] - rect[0]) * (x / R * 0.5 + 0.5); w = rect[1] + (rect[3] - rect[1]) * (-z / R * 0.5 + 0.5); isLabel = true;
+          u = -1000 + rect[0] + (rect[2] - rect[0]) * (x / R * 0.5 + 0.5); w = rect[1] + (rect[3] - rect[1]) * (-z / R * 0.5 + 0.5); isLabel = true;
         }
       }
       if (!isLabel) {

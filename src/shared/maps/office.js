@@ -6,6 +6,8 @@ export default {
   build(m) {
     m.env = { ...m.env, ...mood('office'), indoor: true, music: 'office' };
     const H = 3.2;
+    m.spawnGrid('hunter', 31.5, 24, 35, 27.5, 6);
+    m.spawnGrid('prop', 2, 7.6, 20, 9.4, 10);
     m.floor(0, 0, 36, 28, 'carpet_grey');
     m.floor(22, 18, 36, 28, 'terrazzo', 0.002);
     m.floor(0, 18, 12, 28, 'linoleum', 0.002);
@@ -139,9 +141,6 @@ export default {
     m.prop('wet_floor_sign', 33, 24, 0.5);
     m.prop('coat_rack', 35.4, 19.5);
 
-    // spawns
-    m.spawnGrid('hunter', 31.5, 24, 35, 27.5, 6);
-    m.spawnGrid('prop', 2, 7.5, 20, 9.5, 10);
     m.hunterBox = { x0: 31.5, z0: 23.5, x1: 35.6, z1: 27.8 };
   },
 };

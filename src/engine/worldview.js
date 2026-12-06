@@ -115,10 +115,10 @@ export class WorldView {
     this.skyMesh.frustumCulled = false; this.skyMesh.renderOrder = -10;
     scene.add(this.skyMesh);
     scene.environment = makeEnvironment(R.r, { top: sky.top, mid: sky.mid, bottom: sky.bottom, sunDir: sky.sun, sunCol: sky.sunCol, sunK: sky.sunK, panel: sky.panel, panelK: sky.panelK });
-    scene.environmentIntensity = env.envK ?? 0.9;
+    scene.environmentIntensity = env.envK ?? 0.6;
     if (env.fog) scene.fog = new THREE.Fog(env.fog.color, env.fog.near, env.fog.far);
     // ----- lights
-    this.hemi = new THREE.HemisphereLight(env.hemi.sky, env.hemi.ground, env.hemi.intensity * 0.9);
+    this.hemi = new THREE.HemisphereLight(env.hemi.sky, env.hemi.ground, env.hemi.intensity * 0.62);
     scene.add(this.hemi);
     const sun = this.sun = new THREE.DirectionalLight(env.sun.color, env.sun.intensity);
     this.sunDir = new THREE.Vector3(...env.sun.dir).normalize();

@@ -161,6 +161,7 @@ export class MapKit {
     return this.prop(type, x, z, base.yaw + yaw, { y: base.y + (o.dy ?? base.info.size[1]), ...o });
   }
   free(x, z, rad) {
+    for (const t of ['hunter', 'prop']) for (const s of this.spawns[t]) if (Math.abs(s[0] - x) < rad + 0.5 && Math.abs(s[2] - z) < rad + 0.5) return false;
     for (const p of this.props) { if (x + rad > p.ax0 && x - rad < p.ax1 && z + rad > p.az0 && z - rad < p.az1) return false; }
     for (const b of this.boxes) { if (!b.solid) continue; if (b.y1 > this.level + 0.05 && b.y0 < this.level + 1.8 && x + rad > b.x0 && x - rad < b.x1 && z + rad > b.z0 && z - rad < b.z1) return false; }
     return true;
@@ -185,7 +186,8 @@ export class MapKit {
     while (a < a1) {
       const type = types[Math.floor(r() * types.length)];
       const info = getPropInfo(type);
-      const wid = (Math.abs(Math.sin(yaw)) > 0.5 ? info.size[2] : info.size[0]);
+      const cy = Math.abs(Math.cos(yaw)), sy = Math.abs(Math.sin(yaw));
+      const wid = axis === 'x' ? cy * info.size[0] + sy * info.size[2] : sy * info.size[0] + cy * info.size[2];
       if (a + wid > a1) break;
       if (o.maxH && info.size[1] > o.maxH) { a += 0.05; continue; }
       const p = axis === 'x' ? [a + wid / 2, c] : [c, a + wid / 2];
@@ -206,7 +208,7 @@ export class MapKit {
   lightGrid(x0, z0, x1, z1, nx, nz, o = {}) {
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const x = x0 + (x1 - x0) * (i + 0.5) / nx, z = z0 + (z1 - z0) * (j + 0.5) / nz;
-      this.light(x, o.y - 0.5, z, o.c || '#ffe7c4', o.k ?? 1, o.r ?? 9);
+      this.light(x, o.y - (o.drop ?? 0.85), z, o.c || '#ffe7c4', o.k ?? 1, o.r ?? 9);
       if (o.lamp) this.prop(o.lamp, x, z, o.yaw || 0, { y: o.y - getPropInfo(o.lamp).size[1], fixed: true });
     }
   }
@@ -215,7 +217,7 @@ export class MapKit {
     this.box(x0 + 0.03, this.level, z0 + 0.03, x1 - 0.03, this.level + h - 0.04, z1 - 0.03, body, { bevel: 0.01 });
     this.box(x0, this.level + h - 0.04, z0, x1, this.level + h, z1, top, { bevel: 0.01 });
   }
-  spawn(team, x, z, y) { this.spawns[team].push([x, y ?? this.surfaceAt(x, z) + 0.05, z]); }
+  spawn(team, x, z, y) { const sp = [x, y ?? null, z]; sp.lvl = this.level; this.spawns[team].push(sp); }
   spawnGrid(team, x0, z0, x1, z1, n) {
     const cols = Math.ceil(Math.sqrt(n)); const rows = Math.ceil(n / cols);
     for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) this.spawn(team, x0 + (x1 - x0) * (i + 0.5) / cols, z0 + (z1 - z0) * (j + 0.5) / rows);
@@ -232,6 +234,7 @@ export class MapKit {
       this.bounds = { x0: x0 - 1, z0: z0 - 1, x1: x1 + 1, z1: z1 + 1 };
     }
     this.props.forEach((p, i) => { p.id = i; });
+    for (const t of ['hunter', 'prop']) for (const sp of this.spawns[t]) if (sp[1] === null) { const l = this.level; this.level = sp.lvl; sp[1] = this.surfaceAt(sp[0], sp[2]) + 0.05; this.level = l; }
     // disguise palette = every non-fixed prop type present
     const pal = new Set(); for (const p of this.props) if (!p.fixed && !p.info.deco) pal.add(p.type);
     this.palette = [...pal];

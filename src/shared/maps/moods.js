@@ -7,8 +7,8 @@ export const MOODS = {
   },
   office: {
     sky: { top: '#5b8ccc', mid: '#b4cfe8', bottom: '#e2ddd2', sun: [0.4, 0.7, 0.4], sunCol: '#fff6e8', sunK: 2.2, panel: '#ffffff', panelK: 1.2 },
-    fog: { color: '#c9d6e2', near: 40, far: 140 }, sun: { dir: [-0.4, 0.9, -0.6], color: '#fff6e8', intensity: 1.6 },
-    hemi: { sky: '#e6eefc', ground: '#8a8478', intensity: 1.35 }, exposure: 1.02, grade: { sat: 1.05, contrast: 1.05, shadowTint: [0.95, 0.98, 1.06] },
+    fog: { color: '#c9d6e2', near: 40, far: 140 }, sun: { dir: [-0.45, 0.85, -0.6], color: '#fff3e0', intensity: 2.2 },
+    hemi: { sky: '#e6eefc', ground: '#8a8478', intensity: 1.2 }, exposure: 0.98, grade: { sat: 1.05, contrast: 1.05, shadowTint: [0.95, 0.98, 1.06] },
   },
   warm: {
     sky: { top: '#6d8fc9', mid: '#f0c9a0', bottom: '#e9cfa8', sun: [0.5, 0.45, 0.3], sunCol: '#ffd9a8', sunK: 3, panel: '#ffe2bc', panelK: 0.8 },
