@@ -32,7 +32,7 @@ export class FX {
     this.parts = []; this.sparkL = [];
     // puffs
     const pg = new THREE.PlaneGeometry(1, 1);
-    this.puffM = new THREE.InstancedMesh(pg, new THREE.MeshBasicMaterial({ map: softTex(), transparent: true, depthWrite: false, opacity: 0.55 }), MAXPUFF);
+    this.puffM = new THREE.InstancedMesh(pg, new THREE.MeshBasicMaterial({ map: softTex(), transparent: true, depthWrite: false, opacity: 0.42 }), MAXPUFF);
     this.puffM.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAXPUFF * 3), 3);
     this.puffM.frustumCulled = false; this.puffM.count = 0; this.puffM.renderOrder = 3; scene.add(this.puffM);
     this.puffs = [];

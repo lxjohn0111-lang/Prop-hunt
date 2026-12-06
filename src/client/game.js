@@ -237,7 +237,7 @@ export class Game {
       case 'phase': this.round = ev.round; break;
       case 'dis': {
         const p = this._entPos(ev.id);
-        if (p && fx) { fx.puff(p.x, p.y + 0.3, p.z, 7, '#f4efe4', { size: 0.45 }); fx.sparks(p.x, p.y + 0.4, p.z, 6, '#9fffc8'); }
+        if (p && fx) { fx.puff(p.x, p.y + 0.25, p.z, 4, '#f4efe4', { size: 0.28, life: 0.6, spread: 0.25 }); fx.sparks(p.x, p.y + 0.4, p.z, 8, '#9fffc8'); }
         if (ev.id === this.myId) {
           this.me.dis = ev.type; this.me.hp = ev.hp; this.me.mx = ev.max; this._setHull();
           sfx('disguise'); if (this.phase !== 'load') H.toast(`You are now: <b>${esc(propName(ev.type))}</b>`, 'prop');
@@ -287,7 +287,7 @@ export class Game {
   _addDecoy(d) {
     if (!this.wv || this.decoys.has(d.did)) return;
     const o = this._propObject(d.type); o.position.set(d.x, d.y, d.z); o.rotation.y = d.yaw; this.wv.scene.add(o); this.decoys.set(d.did, o);
-    if (this.fx) this.fx.puff(d.x, d.y + 0.3, d.z, 6, '#f4efe4');
+    if (this.fx) this.fx.puff(d.x, d.y + 0.25, d.z, 4, '#f4efe4', { size: 0.28, life: 0.6 });
   }
   _onShot(ev) {
     if (!this.fx) return;

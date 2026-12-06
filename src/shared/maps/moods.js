@@ -21,10 +21,11 @@ export const MOODS = {
     hemi: { sky: '#ffc3a0', ground: '#5a4a5a', intensity: 1.0 }, exposure: 1.0, grade: { sat: 1.18, contrast: 1.08, shadowTint: [0.9, 0.92, 1.12], hiTint: [1.06, 0.98, 0.9] },
   },
   dusk: {
-    sky: { top: '#1e2350', mid: '#7a4a8a', bottom: '#e08a6a', sun: [0.7, 0.08, 0.3], sunCol: '#ff9a7a', sunK: 3 },
-    fog: { color: '#5a4a72', near: 25, far: 110 }, sun: { dir: [-0.6, 0.55, 0.4], color: '#b8a0ff', intensity: 1.3 },
-    hemi: { sky: '#8a7ac9', ground: '#3a2a3a', intensity: 1.0 }, exposure: 1.1, grade: { sat: 1.22, contrast: 1.1, shadowTint: [0.9, 0.88, 1.15], hiTint: [1.05, 0.98, 0.98] },
+    sky: { top: '#2a3466', mid: '#b07a92', bottom: '#f2a878', sun: [0.7, 0.08, 0.3], sunCol: '#ffb08a', sunK: 3 },
+    fog: { color: '#8a7488', near: 28, far: 120 }, sun: { dir: [-0.6, 0.5, 0.4], color: '#ffc0a0', intensity: 1.7 },
+    hemi: { sky: '#a99ccf', ground: '#5a4648', intensity: 1.1 }, exposure: 1.08, grade: { sat: 1.1, contrast: 1.06, shadowTint: [0.94, 0.92, 1.08], hiTint: [1.05, 0.99, 0.95] },
   },
+
   night: {
     sky: { top: '#0b1030', mid: '#24305a', bottom: '#4a4a6a', sun: [0.3, 0.6, -0.5], sunCol: '#b8c8ff', sunK: 1.5 },
     fog: { color: '#252c48', near: 18, far: 80 }, sun: { dir: [0.35, 0.8, -0.5], color: '#9fb4ff', intensity: 1.0 },
