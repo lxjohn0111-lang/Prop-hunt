@@ -95,10 +95,25 @@ export class Input {
     lz.addEventListener('touchmove', (e) => { for (const t of e.changedTouches) { const p = lookT.get(t.identifier); if (!p) continue; this.dx += (t.clientX - p[0]) * 2.2; this.dy += (t.clientY - p[1]) * 2.2; p[0] = t.clientX; p[1] = t.clientY; } e.preventDefault(); }, { passive: false });
     const lend = (e) => { for (const t of e.changedTouches) lookT.delete(t.identifier); };
     lz.addEventListener('touchend', lend); lz.addEventListener('touchcancel', lend);
+    // a thumb held on an action button (fire above all) keeps steering the camera when it slides,
+    // so a player can hold fire and aim with the same thumb; a small dead zone keeps the press itself steady
+    const drag = new Map();
     for (const b of root.querySelectorAll('.tb')) {
-      const k = b.dataset.k;
-      b.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); b.classList.add('on'); if (k === 'Mouse0') { this.m0 = true; this.m0hit = true; } else { this.keys.add(k); this.hits.add(k); } }, { passive: false });
-      const up = (e) => { e.preventDefault(); b.classList.remove('on'); if (k === 'Mouse0') this.m0 = false; else this.keys.delete(k); };
+      const k = b.dataset.k, steer = k !== 'Escape' && k !== 'KeyC';
+      b.addEventListener('touchstart', (e) => {
+        e.preventDefault(); e.stopPropagation(); b.classList.add('on');
+        if (k === 'Mouse0') { this.m0 = true; this.m0hit = true; } else { this.keys.add(k); this.hits.add(k); }
+        if (steer) for (const t of e.changedTouches) drag.set(t.identifier, { x: t.clientX, y: t.clientY, sx: t.clientX, sy: t.clientY, live: false });
+      }, { passive: false });
+      if (steer) b.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          const d = drag.get(t.identifier); if (!d) continue;
+          if (!d.live) { if (Math.hypot(t.clientX - d.sx, t.clientY - d.sy) < 7) continue; d.live = true; d.x = t.clientX; d.y = t.clientY; continue; }
+          this.dx += (t.clientX - d.x) * 2.2; this.dy += (t.clientY - d.y) * 2.2; d.x = t.clientX; d.y = t.clientY;
+        }
+      }, { passive: false });
+      const up = (e) => { e.preventDefault(); b.classList.remove('on'); if (k === 'Mouse0') this.m0 = false; else this.keys.delete(k); for (const t of e.changedTouches) drag.delete(t.identifier); };
       b.addEventListener('touchend', up, { passive: false }); b.addEventListener('touchcancel', up, { passive: false });
     }
   }

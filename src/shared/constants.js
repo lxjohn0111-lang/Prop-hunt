@@ -49,9 +49,11 @@ export const SCORE = {
   lastProp: 75, teamWin: 50, decoyFool: 30, mvp: 50,
 };
 
+// prop health from its volume: ~15 for a mug, ~40 for a chair, ~60 for a fridge, 85 at most
+// (a revolver drops most props in 2 shots, a close shotgun blast in 1, the SMG in about 5 hits)
 export function propHp(size) {
   const v = Math.max(0.0005, size[0] * size[1] * size[2]);
-  return Math.round(Math.min(200, Math.max(25, 20 + 105 * Math.cbrt(v))));
+  return Math.round(Math.min(85, Math.max(15, 10 + 50 * Math.cbrt(v))));
 }
 // collision half-extent / height used when a player is disguised as a prop
 export function propHull(size) {
