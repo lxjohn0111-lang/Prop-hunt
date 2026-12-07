@@ -16,7 +16,7 @@ export default {
     const win = (a0, a1, st) => { const o = []; for (let a = a0; a <= a1; a += st) o.push({ at: a, w: 1.8, y0: 1.0, h: 1.6, glass: true, frame: 'white_trim' }); return o; };
     // shell
     m.wall(-0.2, 0, 40.2, 0, { h: H, s: 'brick', s2: 'plaster_cream', open: win(2, 38, 4), base: 'dark_trim', baseSide: 1 });
-    m.wall(-0.2, 30, 40.2, 30, { h: H, s: 'plaster_cream', s2: 'brick', open: [{ at: 22, w: 2.4, h: 2.4, frame: 'steel' }, ...win(3, 15, 4)], base: 'dark_trim', baseSide: -1 });
+    m.wall(-0.2, 30, 40.2, 30, { h: H, s: 'plaster_cream', s2: 'brick', open: [{ at: 19.2, w: 2.4, h: 2.4, frame: 'steel' }, ...win(3, 15, 4)], base: 'dark_trim', baseSide: -1 });
     m.wall(0, 0, 0, 30, { h: H, s: 'brick', s2: 'plaster_cream', open: [{ at: 14, w: 2.0, h: 2.4, frame: 'steel' }], base: 'dark_trim', baseSide: 1 });
     m.wall(40, 0, 40, 30, { h: H, s: 'plaster_cream', s2: 'brick', open: [{ at: 14, w: 2.0, h: 2.4, frame: 'steel' }], base: 'dark_trim', baseSide: -1 });
     // classroom row (north): classroom A 0..14, lab 14..26, classroom B 26..40
@@ -25,7 +25,7 @@ export default {
     m.wall(26, 0, 26, 12, { h: H, s: 'tile_white', s2: 'plaster_blue', base: 'dark_trim' });
     // south: cafeteria 0..22, gym 22..40
     m.wall(0, 16, 40, 16, { h: H, s: 'plaster_cream', s2: 'tile_mint', open: [{ at: 8, w: 2.4, h: 2.4, frame: 'steel' }, { at: 26, w: 2.4, h: 2.6, frame: 'steel' }, { at: 36, w: 2.4, h: 2.6, frame: 'steel' }], base: 'dark_trim' });
-    m.wall(22, 16, 22, 30, { h: H, s: 'tile_mint', s2: 'brick_white', open: [{ at: 26, w: 1.6, h: 2.3, frame: 'steel' }], base: 'dark_trim' });
+    m.wall(22, 16, 22, 30, { h: H, s: 'tile_mint', s2: 'brick_white', open: [{ at: 25.4, w: 1.6, h: 2.3, frame: 'steel' }], base: 'dark_trim' });
     m.lightGrid(0, 0, 14, 12, 2, 2, { y: H, lamp: 'fluoro_light', c: '#f6f8ff', k: 1, r: 7 });
     m.lightGrid(14, 0, 26, 12, 2, 2, { y: H, lamp: 'fluoro_light', c: '#f0fff8', k: 1, r: 7 });
     m.lightGrid(26, 0, 40, 12, 2, 2, { y: H, lamp: 'fluoro_light', c: '#f6f8ff', k: 1, r: 7 });
@@ -76,7 +76,7 @@ export default {
     m.onWall('burger_poster', 'w', 0, 22, 1.5); m.onWall('menu_stand', 's', 7, 30, 1.9);
     // gym
     m.prop('basketball_hoop', 31, 29.5, Math.PI, { y: 2.2 }); m.onWall('scoreboard_wall', 'e', 40, 23, 2.2);
-    for (let i = 0; i < 4; i++) m.prop('gym_mat', 24 + i * 0.7, 17.0, 0); m.prop('gym_mat', 24.5, 17.0, 0.1, { y: 0.15 });
+    for (let i = 0; i < 4; i++) m.prop('gym_mat', 29 + i * 0.7, 17.6, 0); m.prop('gym_mat', 29.5, 17.6, 0.1, { y: 0.15 });
     for (let i = 0; i < 4; i++) m.box(22.5 + i * 0.01, i * 0.45, 26.5 + i * 0.6, 22.5 + 6, (i + 1) * 0.45, 27.1 + i * 0.6, 'wood_floor', { bevel: 0.01 }); // bleachers
     m.scatter(['basketball', 'volleyball', 'soccer_ball', 'traffic_cone', 'gym_mat', 'bucket', 'backpack', 'trophy'], 23, 18, 39, 26, 12);
     m.box(30.95, 0.001, 16.1, 31.05, 0.004, 29.9, 'white', { solid: false });

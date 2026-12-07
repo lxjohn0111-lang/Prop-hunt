@@ -34,15 +34,15 @@ export default {
         m.prop(t, x + (r() - 0.5) * 0.3, z, r() * 0.2, { y: y, surface: false });
       }
     };
-    rack(2, 4.5, 9.6); rack(13, 4.5, 9.6); rack(2, 10.5, 9.6); rack(13, 10.5, 9.6);
+    rack(2, 4.5, 9.6); rack(13, 4.5, 9.6); rack(2, 10.5, 9.6); rack(13, 10.5, 4.8);
     m.prop('forklift', 12, 7.5, 1.4); m.prop('pallet_jack', 7, 13.5, 0.3); m.prop('hand_truck', 22.5, 2, 0.2);
     m.scatter(['cardboard_box', 'cardboard_box_open', 'pallet', 'wood_crate', 'barrel_plastic', 'traffic_cone', 'hard_hat', 'toolbox', 'jerrycan', 'sack', 'tire', 'propane_tank', 'cable_spool', 'safety_barrier', 'gas_can'], 1, 1, 23, 3.4, 12);
     m.scatter(['cardboard_box', 'pallet', 'wood_crate', 'sack', 'barrel_plastic', 'hard_hat', 'bucket', 'broom', 'step_ladder'], 1, 12.2, 23, 15, 10);
     m.scatter(['cardboard_box', 'pallet', 'oil_drum', 'tire', 'jerrycan', 'toolbox'], 1, 6.2, 23, 8.8, 8);
     // loading office (mezzanine-free, small room in the corner)
     m.room(19, 12, 24, 16, { h: 2.6, floor: 'linoleum', wall: 'plaster_grey', ceil: 'ceiling_tile', sides: 'nw', doors: [['n', 21, 1.1]], windows: [['w', 14, 1.6, 1.0, 1.0]], light: 1, lamp: 'fluoro_light' });
-    const d = m.prop('office_desk', 22.5, 14.9, Math.PI); m.on(d, 'monitor_3', 0, -0.1); m.on(d, 'coffee_mug_2', 0.45, 0.1); m.on(d, 'paper_stack', -0.45, 0);
-    m.prop('office_chair', 22.5, 14.0, 0); m.prop('filing_cabinet', 23.6, 12.5, -Math.PI / 2); m.prop('water_cooler', 19.5, 15.5); m.prop('trash_can', 20.2, 15.6);
+    const d = m.prop('office_desk', 23.0, 14.9, Math.PI); m.on(d, 'monitor_3', 0, -0.1); m.on(d, 'coffee_mug_2', 0.45, 0.1); m.on(d, 'paper_stack', -0.45, 0);
+    m.prop('office_chair', 23.0, 14.0, 0); m.prop('filing_cabinet', 23.6, 12.5, -Math.PI / 2); m.prop('water_cooler', 19.5, 15.5); m.prop('trash_can', 20.2, 15.6);
     m.onWall('calendar_wall', 'e', 24, 14.5, 1.5);
     // ---- container yard
     m.level = 0;

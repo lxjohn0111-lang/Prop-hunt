@@ -4,6 +4,17 @@ import { getPropInfo } from '../../engine/models.js';
 import { mulberry32 } from '../rng.js';
 
 const SIDES = { n: 0, s: 1, w: 2, e: 3 };
+// small things that look natural lying on the floor; any other small prop is put on a table / counter / shelf
+const FLOOR_OK = new Set(['soccer_ball', 'basketball', 'volleyball', 'beach_ball_small', 'slippers', 'pet_bowl', 'bucket', 'trash_can', 'traffic_cone',
+  'cardboard_box', 'cardboard_box_open', 'backpack', 'laundry_basket', 'sack', 'pumpkin', 'jack_o_lantern', 'rock', 'mushroom', 'tire', 'gas_can',
+  'jerrycan', 'water_jug', 'toolbox', 'hard_hat', 'fire_extinguisher', 'wet_floor_sign', 'cat_loaf', 'propane_tank', 'starfish', 'seashell', 'coconut',
+  'coconut_half', 'cannonballs', 'rope_coil', 'message_bottle', 'watermelon', 'flour_bag', 'mop_bucket', 'broom', 'gym_mat', 'skull', 'raven',
+  'firewood', 'log_seat', 'tree_stump', 'bush', 'gold_pile', 'geode', 'sleeping_bag', 'toy_car_small', 'teddy_small', 'toy_drum_small',
+  'toy_train_small', 'toy_dino_small', 'alien_plush_small', 'toy_rocket_small', 'dice_small', 'stacking_rings_small', 'spinning_top_small',
+  'toy_soldier_small', 'toy_block_small_0', 'toy_block_small_1', 'toy_block_small_2', 'toy_block_small_3', 'xylophone_small', 'piggy_bank_small',
+  'jack_in_box_small', 'toy_robot_small', 'toy_plane_small', 'lantern', 'candles', 'cooler', 'space_crate', 'o2_tank', 'medkit', 'shopping_basket']);
+const isSmall = (info) => info.size[1] < 0.62 && Math.max(info.size[0], info.size[2]) < 0.5;
+const DOOR_CLEAR = 0.95; // free space kept in front of and behind every door
 
 export class MapKit {
   constructor(meta) {
@@ -22,6 +33,7 @@ export class MapKit {
     this.bounds = null;
     this.killY = -20;
     this.hunterBox = null; // where hunters wait during hide phase (blind)
+    this.doorZones = []; this.doorRemoved = [];
   }
   // ----------------------------------------------------------- geometry
   box(x0, y0, z0, x1, y1, z1, s, o = {}) {
@@ -56,6 +68,10 @@ export class MapKit {
     };
     let cur = a0;
     for (const q of opens) {
+      if (q.y0 <= 0.05 && q.h >= 1.6) { // a walk-through opening: keep it clear on both sides
+        const k = t / 2 + DOOR_CLEAR;
+        this.doorZones.push(alongX ? { x0: q.a, x1: q.b, z0: c - k, z1: c + k, y: y0 } : { x0: c - k, x1: c + k, z0: q.a, z1: q.b, y: y0 });
+      }
       mk(cur, q.a, 0, h);
       mk(q.a, q.b, q.y0 + q.h, h); // lintel
       if (q.y0 > 0) mk(q.a, q.b, 0, q.y0); // sill
@@ -126,10 +142,12 @@ export class MapKit {
     const n = steps || Math.ceil((y1 - y0) / 0.25);
     for (let i = 0; i < n; i++) {
       const t0 = i / n, t1 = (i + 1) / n, yy = y0 + (y1 - y0) * t1;
-      if (dir === 'n') this.box(x0, y0 - 0.05, z1 - (z1 - z0) * t1, x1, yy, z1 - (z1 - z0) * t0, s, { bevel: 0.01 });
-      if (dir === 's') this.box(x0, y0 - 0.05, z0 + (z1 - z0) * t0, x1, yy, z0 + (z1 - z0) * t1, s, { bevel: 0.01 });
-      if (dir === 'e') this.box(x0 + (x1 - x0) * t0, y0 - 0.05, z0, x0 + (x1 - x0) * t1, yy, z1, s, { bevel: 0.01 });
-      if (dir === 'w') this.box(x1 - (x1 - x0) * t1, y0 - 0.05, z0, x1 - (x1 - x0) * t0, yy, z1, s, { bevel: 0.01 });
+      let st = null;
+      if (dir === 'n') st = this.box(x0, y0 - 0.05, z1 - (z1 - z0) * t1, x1, yy, z1 - (z1 - z0) * t0, s, { bevel: 0.01 });
+      if (dir === 's') st = this.box(x0, y0 - 0.05, z0 + (z1 - z0) * t0, x1, yy, z0 + (z1 - z0) * t1, s, { bevel: 0.01 });
+      if (dir === 'e') st = this.box(x0 + (x1 - x0) * t0, y0 - 0.05, z0, x0 + (x1 - x0) * t1, yy, z1, s, { bevel: 0.01 });
+      if (dir === 'w') st = this.box(x1 - (x1 - x0) * t1, y0 - 0.05, z0, x1 - (x1 - x0) * t0, yy, z1, s, { bevel: 0.01 });
+      if (st) st.stair = true;
     }
   }
   // ramp made of thin slabs
@@ -160,24 +178,91 @@ export class MapKit {
     const x = base.x + c * dx + s * dz, z = base.z - s * dx + c * dz;
     return this.prop(type, x, z, base.yaw + yaw, { y: base.y + (o.dy ?? base.info.size[1]), ...o });
   }
+  inDoor(x0, z0, x1, z1, y, slack = 0.05) {
+    for (const d of this.doorZones) if (Math.abs(d.y - y) < 1.2 && x1 - slack > d.x0 && x0 + slack < d.x1 && z1 - slack > d.z0 && z0 + slack < d.z1) return d;
+    return null;
+  }
   free(x, z, rad) {
     for (const t of ['hunter', 'prop']) for (const s of this.spawns[t]) if (Math.abs(s[0] - x) < rad + 0.5 && Math.abs(s[2] - z) < rad + 0.5) return false;
-    for (const p of this.props) { if (x + rad > p.ax0 && x - rad < p.ax1 && z + rad > p.az0 && z - rad < p.az1) return false; }
+    if (this.inDoor(x - rad, z - rad, x + rad, z + rad, this.level, 0)) return false;
+    for (const p of this.props) { if (p.info.size[1] < 0.03) continue; if (x + rad > p.ax0 && x - rad < p.ax1 && z + rad > p.az0 && z - rad < p.az1) return false; }
     for (const b of this.boxes) { if (!b.solid) continue; if (b.y1 > this.level + 0.05 && b.y0 < this.level + 1.8 && x + rad > b.x0 && x - rad < b.x1 && z + rad > b.z0 && z - rad < b.z1) return false; }
     return true;
   }
-  // scatter n props from a list inside a rectangle avoiding overlap
+  // is there room for an item of radius rad and height h resting at height y (on a table / counter)?
+  freeOn(x, z, rad, y, h) {
+    for (const p of this.props) {
+      if (x + rad <= p.ax0 || x - rad >= p.ax1 || z + rad <= p.az0 || z - rad >= p.az1) continue;
+      const top = p.y + p.info.size[1];
+      if (top < y - 0.3 || p.info.size[1] < 0.03) continue;           // well below (stool under a counter, rugs)
+      if (Math.abs(top - y) < 0.03 && this._supportProp(p)) continue;  // the table itself
+      if (p.y > y + h + 0.05) continue;                                // hanging above (lamps)
+      return false;
+    }
+    for (const b of this.boxes) { if (!b.solid) continue; if (x + rad > b.x0 && x - rad < b.x1 && z + rad > b.z0 && z - rad < b.z1 && b.y0 < y + h && b.y1 > y + 0.02) return false; }
+    return !this.inDoor(x - rad, z - rad, x + rad, z + rad, y - 0.9, 0);
+  }
+  _supportProp(p) { const [w, h, d] = p.info.size; return p.surface && !p.info.deco && w >= 0.3 && d >= 0.28 && h >= 0.3; }
+  // flat tops (tables, desks, counters, crates, shelves) inside a rectangle, at a comfortable height
+  supports(x0, z0, x1, z1) {
+    const out = [], L = this.level;
+    for (const b of this.boxes) {
+      if (!b.solid || !b.vis || b.stair) continue;
+      const top = b.y1 - L; if (top < 0.3 || top > 1.35 || b.y1 - b.y0 > 1.5) continue;
+      if (b.x1 - b.x0 < 0.3 || b.z1 - b.z0 < 0.3 || b.x1 < x0 || b.x0 > x1 || b.z1 < z0 || b.z0 > z1) continue;
+      out.push({ x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, w: b.x1 - b.x0, d: b.z1 - b.z0, yaw: 0, y: b.y1 });
+    }
+    for (const p of this.props) {
+      if (!this._supportProp(p)) continue;
+      const top = p.y + p.info.size[1] - L; if (top < 0.3 || top > 1.35) continue;
+      if (p.x < x0 || p.x > x1 || p.z < z0 || p.z > z1) continue;
+      out.push({ x: p.x, z: p.z, w: p.info.size[0], d: p.info.size[2], yaw: p.yaw, y: p.y + p.info.size[1] });
+    }
+    return out;
+  }
+  // put a small prop on a random free table / counter inside the rectangle
+  placeOnSupport(type, x0, z0, x1, z1, o = {}) {
+    const r = this.rng, info = getPropInfo(type);
+    const sup = o._sup || this.supports(x0, z0, x1, z1); if (!sup.length) return null;
+    const rad = Math.max(info.size[0], info.size[2]) * 0.5 + 0.03;
+    for (let k = 0; k < 14; k++) {
+      const S = sup[Math.floor(r() * sup.length)];
+      const mx = S.w / 2 - rad - 0.03, mz = S.d / 2 - rad - 0.03; if (mx < 0 || mz < 0) continue;
+      const lx = (r() * 2 - 1) * mx, lz = (r() * 2 - 1) * mz, c = Math.cos(S.yaw), sn = Math.sin(S.yaw);
+      const x = S.x + c * lx + sn * lz, z = S.z - sn * lx + c * lz;
+      const y = this.surfaceAt(x, z, S.y + 0.02);
+      if (Math.abs(y - S.y) > 0.06 || !this.freeOn(x, z, rad, y, info.size[1])) continue;
+      return this.prop(type, x, z, S.yaw + (r() < 0.5 ? 0 : Math.PI) + (r() - 0.5) * 0.7, { y, surface: false });
+    }
+    return null;
+  }
+  // scatter n props from a list inside a rectangle avoiding overlap. Small table-top things go on tables /
+  // counters inside the rectangle (or are skipped); o.floorOk lets them lie on the floor (playroom, beach).
   scatter(types, x0, z0, x1, z1, n, o = {}) {
-    const r = this.rng; let placed = 0;
+    const r = this.rng; let placed = 0; let sup = null;
     for (let tries = 0; tries < n * 30 && placed < n; tries++) {
       const type = Array.isArray(types) ? types[Math.floor(r() * types.length)] : types;
       const info = getPropInfo(type);
+      if (!o.floorOk && isSmall(info) && !FLOOR_OK.has(type)) {
+        if (!sup) sup = this.supports(x0, z0, x1, z1);
+        if (this.placeOnSupport(type, x0, z0, x1, z1, { _sup: sup })) placed++;
+        else if (!sup.length) tries += 10;
+        continue;
+      }
       const rad = Math.max(info.size[0], info.size[2]) * 0.5 + (o.gap ?? 0.15);
       const x = x0 + rad + r() * Math.max(0, x1 - x0 - rad * 2), z = z0 + rad + r() * Math.max(0, z1 - z0 - rad * 2);
       if (!this.free(x, z, rad)) continue;
       this.prop(type, x, z, o.yaw ?? r() * Math.PI * 2, o);
       placed++;
     }
+    return placed;
+  }
+  // dress every table / counter / desk in a rectangle with a few fitting small things
+  dress(types, x0, z0, x1, z1, perSupport = 1.5) {
+    const sup = this.supports(x0, z0, x1, z1);
+    const n = Math.round(sup.length * perSupport);
+    let placed = 0;
+    for (let i = 0; i < n * 3 && placed < n; i++) if (this.placeOnSupport(types[Math.floor(this.rng() * types.length)], x0, z0, x1, z1, { _sup: sup })) placed++;
     return placed;
   }
   // fill a shelf line with small items (along x if axis='x')
@@ -227,12 +312,32 @@ export class MapKit {
     this.clip(x0 - 1, -5, z0 - 1, x1 + 1, h, z0); this.clip(x0 - 1, -5, z1, x1 + 1, h, z1 + 1);
     this.clip(x0 - 1, -5, z0, x0, h, z1); this.clip(x1, -5, z0, x1 + 1, h, z1);
   }
+  _clearDoors() {
+    const drop = new Set();
+    for (const p of this.props) {
+      if (p.info.size[1] < 0.03 || p.info.wall) continue;                  // rugs and wall decorations never block
+      const d = this.inDoor(p.ax0, p.az0, p.ax1, p.az1, p.y, 0.06);
+      if (d && p.y < d.y + 2.0) drop.add(p);
+    }
+    // anything resting on a removed prop goes too
+    for (let changed = true; changed;) {
+      changed = false;
+      for (const p of this.props) {
+        if (drop.has(p)) continue;
+        for (const q of drop) if (p.x >= q.ax0 && p.x <= q.ax1 && p.z >= q.az0 && p.z <= q.az1 && p.y >= q.y + q.info.size[1] - 0.03 && p.y < q.y + q.info.size[1] + 0.5) { drop.add(p); changed = true; break; }
+      }
+    }
+    if (!drop.size) return;
+    this.doorRemoved = [...drop].map((p) => `${p.type} @ ${p.x.toFixed(1)},${p.z.toFixed(1)}`);
+    this.props = this.props.filter((p) => !drop.has(p));
+  }
   finish() {
     if (!this.bounds) {
       let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
       for (const b of this.boxes) { x0 = Math.min(x0, b.x0); z0 = Math.min(z0, b.z0); x1 = Math.max(x1, b.x1); z1 = Math.max(z1, b.z1); }
       this.bounds = { x0: x0 - 1, z0: z0 - 1, x1: x1 + 1, z1: z1 + 1 };
     }
+    this._clearDoors();
     this.props.forEach((p, i) => { p.id = i; });
     for (const t of ['hunter', 'prop']) for (const sp of this.spawns[t]) if (sp[1] === null) { const l = this.level; this.level = sp.lvl; sp[1] = this.surfaceAt(sp[0], sp[2]) + 0.05; this.level = l; }
     // disguise palette = every non-fixed prop type present

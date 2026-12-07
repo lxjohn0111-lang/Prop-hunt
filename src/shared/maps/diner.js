@@ -19,7 +19,7 @@ export default {
     m.box(-0.85, H + Y - 0.1, 14.2, 26.85, H + Y + 0.25, 14.45, 'red_paint', { solid: false }); // trim band
     m.box(-0.85, H + Y - 0.1, -0.45, 26.85, H + Y + 0.25, -0.2, 'red_paint', { solid: false });
     const bigWin = (xs) => xs.map((x) => ({ at: x, w: 2.6, y0: 1.0, h: 1.9, glass: true, frame: 'steel' }));
-    m.wall(-0.2, 14, 26.2, 14, { h: H, y0: Y, s: 'tile_mint', s2: 'steel', open: [{ at: 9, w: 1.6, h: 2.3, glass: false, frame: 'steel' }, ...bigWin([2.5, 5.5, 12.5, 15.5])], base: 'red_paint', baseSide: -1 });
+    m.wall(-0.2, 14, 26.2, 14, { h: H, y0: Y, s: 'tile_mint', s2: 'steel', open: [{ at: 8.85, w: 1.5, h: 2.3, glass: false, frame: 'steel' }, ...bigWin([2.5, 5.5, 12.5, 15.5])], base: 'red_paint', baseSide: -1 });
     m.wall(-0.2, 0, 26.2, 0, { h: H, y0: Y, s: 'steel', s2: 'tile_mint', open: [{ at: 22, w: 1.2, h: 2.2, frame: 'steel' }, ...bigWin([3, 7])], base: 'red_paint', baseSide: 1 });
     m.wall(0, 0, 0, 14, { h: H, y0: Y, s: 'steel', s2: 'tile_mint', open: bigWin([4, 10]), base: 'red_paint', baseSide: 1 });
     m.wall(26, 0, 26, 14, { h: H, y0: Y, s: 'tile_mint', s2: 'steel', open: [{ at: 11, w: 1.2, h: 2.2, frame: 'steel' }], base: 'red_paint', baseSide: -1 });
@@ -51,21 +51,21 @@ export default {
       for (const [dx, dz, y] of [[0, -0.75, 0], [0, 0.75, Math.PI]]) m.prop('kitchen_chair', x + dx, z + dz, y + (r() - 0.5) * 0.4);
       m.on(t, ['burger', 'pizza_box', 'milkshake', 'fries'][Math.floor(r() * 4)], 0.1, 0);
     }
-    m.prop('jukebox', 0.5, 1.2, Math.PI / 2); m.prop('potted_plant', 0.5, 0.5); m.prop('coat_rack', 9.8, 13.4);
+    m.prop('jukebox', 0.5, 1.2, Math.PI / 2); m.prop('potted_plant', 0.5, 0.5); m.prop('coat_rack', 12.0, 13.5);
     m.onWall('neon_diner', 'n', 9, 0, 2.6); m.onWall('burger_poster', 'e', 12.4, 4, 2.0 + 0.0); m.onWall('menu_stand', 'w', 18, 3.0, 2.5);
     m.onWall('wall_clock', 'n', 5, 0, 2.8); m.onWall('burger_poster', 'n', 14.5, 0, 1.8);
     // kitchen
-    m.counter(18.2, 0.2, 25.8, 0.9, 0.95, 'steel', 'steel');
+    m.counter(19.15, 0.2, 21.3, 0.9, 0.95, 'steel', 'steel'); m.counter(22.7, 0.2, 25.8, 0.9, 0.95, 'steel', 'steel');
     m.counter(18.2, 3.6, 19.0, 7.5, 0.95, 'steel', 'steel');
-    m.prop('stove', 20.0, 0.5, 0, { y: Y }); m.prop('deep_fryer', 21.2, 0.5, 0, { y: Y }); m.prop('deep_fryer', 22.0, 0.5, 0, { y: Y }); m.prop('fridge', 25.4, 7.4, Math.PI, { y: Y });
+    m.prop('stove', 19.95, 0.5, 0, { y: Y }); m.prop('deep_fryer', 23.3, 0.5, 0, { y: Y }); m.prop('deep_fryer', 24.1, 0.5, 0, { y: Y }); m.prop('fridge', 25.4, 7.4, Math.PI, { y: Y });
     for (const [t, x] of [['frying_pan', 23.2], ['cooking_pot', 24.1], ['toaster', 25.2]]) m.prop(t, x, 0.55, r(), { y: Y + 0.95 });
     for (const [t, z] of [['burger', 4.2], ['fries', 4.7], ['hot_dog', 5.2], ['pizza_box', 6.2], ['milkshake', 6.9]]) m.prop(t, 18.6, z, Math.PI / 2, { y: Y + 0.95 });
-    m.prop('metal_shelving', 23.5, 7.5, Math.PI); m.prop('mop_bucket', 19.8, 7.4, 0.3); m.prop('wheelie_bin', 25.4, 3.5, -Math.PI / 2);
+    m.prop('metal_shelving', 21.25, 7.5, Math.PI); m.prop('mop_bucket', 24.3, 7.4, 0.3); m.prop('wheelie_bin', 25.4, 3.5, -Math.PI / 2);
     m.scatter(['cardboard_box', 'flour_bag', 'sack', 'bucket', 'cooking_pot', 'cheese_wheel', 'pizza_stack'], 19.6, 1.6, 25.6, 6.6, 6);
     // arcade corner
     for (let i = 0; i < 4; i++) m.prop('arcade_machine', 19.2 + i * 0.9, 13.5, Math.PI);
     m.prop('arcade_machine', 25.5, 10, -Math.PI / 2); m.prop('jukebox', 25.6, 12.4, -Math.PI / 2); m.prop('balloon_bunch', 19, 9, 0.3);
-    m.prop('rug_round', 22, 11, 0, { fixed: true }); m.scatter(['soda_cup', 'basketball', 'pizza_box', 'backpack', 'toy_car', 'teddy_bear'], 19.5, 9, 24.5, 12.5, 4);
+    m.prop('rug_round', 22, 11, 0, { fixed: true }); m.scatter(['soda_cup', 'basketball', 'pizza_box', 'backpack', 'toy_car_small', 'teddy_small'], 19.5, 9, 24.5, 12.5, 4);
     // parking lot / roadside
     m.level = 0;
     for (let x = 0; x < 30; x += 3.2) m.box(x, 0.0, 17, x + 0.12, 0.012, 22, 'white', { solid: false });

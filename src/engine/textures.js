@@ -82,15 +82,21 @@ const GEN = {
   stone: (x, y) => { const [f1, f2] = worley(x, y, 6, 21); return 0.4 + clamp01((f2 - f1) * 2.5) * 0.12 + (fbm(x, y, 8, 4, 22) - 0.5) * 0.35; },
   concrete: (x, y) => 0.5 + (fbm(x, y, 4, 5, 23) - 0.5) * 0.35 + (hash2(x * N | 0, y * N | 0, 24) > 0.97 ? -0.12 : 0) + (fbm(x, y, 64, 1, 25) - 0.5) * 0.08,
   planks: (x, y) => {
-    const rows = 4; const ry = y * rows; const row = Math.floor(ry); const fy = ry - row;
+    // 8 boards per tile, staggered butt joints, per-board tone + grain direction, bevelled grooves, a few knots
+    const rows = 8; const ry = y * rows; const row = Math.floor(ry); const fy = ry - row;
     const off = hash2(row, 0, 26); const len = 0.5; const px = (x + off) / len; const col = Math.floor(px); const fx = px - col;
-    const id = hash2(row, ((col % 2) + 2) % 2, 27);
-    const tone = (id - 0.5) * 0.18;
-    const grain = (fbm(x + id, y, 2, 4, 28, 24) - 0.5) * 0.35 + Math.sin((fy * 3 + fbm(x, y, 4, 2, 29) * 0.6 + id * 5) * Math.PI * 2) * 0.04;
+    const id = hash2(row, ((col % 2) + 2) % 2, 27), id2 = hash2(row, ((col % 2) + 2) % 2, 31);
+    const tone = (id - 0.5) * 0.26 + (id2 - 0.5) * 0.08;
+    const gy = fy + Math.sin((fx + id) * Math.PI * 2) * 0.08 * id2;
+    const grain = (fbm(x * 0.6 + id, y, 3, 4, 28, 24) - 0.5) * 0.28 + Math.sin((gy * 2.2 + fbm(x, y, 4, 2, 29) * 0.7 + id * 5) * Math.PI * 2) * 0.05 + Math.sin((gy * 9 + id * 3) * Math.PI * 2) * 0.015;
     let edge = 1;
-    if (fy < 0.03 || fy > 0.97) edge = 0.35;
-    if (fx < 0.008 || fx > 0.992) edge = 0.4;
-    return clamp01((0.52 + tone + grain) * edge);
+    const ey = Math.min(fy, 1 - fy), ex = Math.min(fx, 1 - fx) * len * rows;
+    edge *= 0.42 + 0.58 * Math.min(1, ey / 0.06);
+    edge *= 0.5 + 0.5 * Math.min(1, ex / 0.025);
+    // knots
+    const kx = fract(fx * 1.0 + id * 7) - 0.5, ky = (fy - 0.5) * 2.2;
+    const knot = id2 > 0.72 ? Math.max(0, 1 - Math.hypot(kx * 3.2, ky * 1.4) * 2.2) : 0;
+    return clamp01((0.54 + tone + grain - knot * 0.22) * edge);
   },
   tiles: (x, y) => {
     const T = 4; const fx = fract(x * T), fy = fract(y * T); const id = hash2(Math.floor(x * T), Math.floor(y * T), 30);

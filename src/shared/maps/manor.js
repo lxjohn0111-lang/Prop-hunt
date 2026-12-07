@@ -67,7 +67,7 @@ export default {
     m.onWall('portrait_0', 'e', 20, 8, 1.6); m.onWall('portrait_1', 'w', 10, 13, 1.6); m.onWall('painting_3', 's', 15, 22, 1.5);
     m.scatter(['pumpkin', 'jack_o_lantern', 'candles', 'skull', 'raven', 'broomstick', 'ghost_sheet', 'vase_flowers', 'old_trunk', 'cat_loaf'], 10.5, 0.5, 17, 21.5, 9);
     // ---------------- library (W, front)
-    for (let z = 0.6; z < 10.4; z += 1.06) if (Math.abs(z - 6) > 1) m.prop('bookshelf', 9.6, z + 0.2, -Math.PI / 2, { fixed: r() < 0.5 });
+    for (let z = 0.6; z < 10.4; z += 1.06) if (Math.abs(z + 0.2 - 6) > 1.4) m.prop('bookshelf', 9.6, z + 0.2, -Math.PI / 2, { fixed: r() < 0.5 });
     for (let x = 0.7; x < 9.4; x += 1.06) if (x < 2 || x > 4.5 && x < 5.5 || x > 8) {} else m.prop('bookshelf', x, 0.35, 0, { fixed: r() < 0.5 });
     m.prop('fireplace', 0.45, 6, Math.PI / 2, { fixed: true }); L(1.0, 0.6, 6, '#ff7a30', 1.4, 6, true);
     m.prop('armchair', 2.2, 4.4, Math.PI * 0.7); m.prop('armchair', 2.2, 7.6, Math.PI * 0.3); m.prop('rug_persian', 3, 6, Math.PI / 2, { fixed: true });
@@ -80,14 +80,14 @@ export default {
     m.onWall('portrait_0', 'n', 5, 11, 1.5); m.onWall('painting_5', 'w', 0, 16.5, 1.5);
     m.scatter(['pumpkin', 'cat_loaf', 'teapot', 'vase_flowers', 'candles', 'pie', 'cooking_pot'], 1, 12, 9.4, 21.4, 5);
     // ---------------- kitchen (E, back)
-    m.counter(20.2, 21.2, 29.8, 21.8, 0.92, 'wood_trim', 'marble_dark'); m.counter(29.2, 11.2, 29.8, 21.2, 0.92, 'wood_trim', 'marble_dark');
+    m.counter(20.2, 21.2, 25.3, 21.8, 0.92, 'wood_trim', 'marble_dark'); m.counter(26.7, 21.2, 29.8, 21.8, 0.92, 'wood_trim', 'marble_dark'); m.counter(29.2, 11.2, 29.8, 21.2, 0.92, 'wood_trim', 'marble_dark');
     m.prop('stove', 22, 21.4, Math.PI); m.prop('fridge', 20.5, 11.6, 0);
     for (const [t, x] of [['cauldron', 23.5], ['teapot', 25], ['cooking_pot', 26.4], ['pie', 27.8]]) m.prop(t, x, 21.45, r() * 6, { y: Y + 0.92 });
     for (const [t, z] of [['jack_o_lantern', 13], ['potion_0', 15], ['bread_loaf', 17], ['cookie_jar', 19]]) m.prop(t, 29.5, z, -Math.PI / 2, { y: Y + 0.92 });
     const kt = m.prop('kitchen_table', 25, 16, 0); m.on(kt, 'pumpkin', 0, 0); m.prop('kitchen_chair', 25, 15.2, 0); m.prop('kitchen_chair', 25, 16.8, Math.PI);
     m.scatter(['wood_barrel', 'sack', 'broom', 'bucket', 'pumpkin', 'mushroom', 'flour_bag', 'cardboard_box'], 20.6, 12, 28.6, 20.5, 7);
     // ---------------- parlor (E, front)
-    m.prop('sofa', 25, 9.8, Math.PI); m.prop('armchair', 22, 6.5, Math.PI / 2); m.prop('crt_tv', 25, 1.2, 0); m.prop('radio_old', 28.8, 1.0, -0.4);
+    m.prop('sofa', 25, 8.4, Math.PI); m.prop('armchair', 22, 6.5, Math.PI / 2); m.prop('crt_tv', 25, 1.2, 0); m.prop('radio_old', 28.8, 1.0, -0.4);
     const pt = m.prop('coffee_table', 25, 7.6, 0); m.on(pt, 'crystal_ball', 0, 0);
     m.prop('table_lamp', 29, 10.2, 0); m.prop('coffin', 28.5, 5.5, 0.05); m.prop('rug_persian', 25, 6, 0, { fixed: true });
     m.scatter(['candelabra', 'cat_loaf', 'ghost_sheet', 'vase_flowers', 'skull', 'pumpkin', 'raven'], 20.6, 0.6, 29.4, 10.4, 6);
@@ -96,11 +96,11 @@ export default {
     // landing
     m.prop('armor_suit', 10.6, 19, Math.PI / 2); m.prop('grandfather_clock', 19.6, 21.4, Math.PI); m.prop('rocking_chair', 12, 2, 0.6);
     m.prop('rug_persian', 14, 17.5, 0, { fixed: true }); m.onWall('portrait_1', 'n', 15, 0, 1.6);
-    m.scatter(['ghost_sheet', 'old_trunk', 'candles', 'raven', 'toy_soldier', 'pumpkin', 'broomstick'], 10.5, 0.5, 17, 21.5, 7);
+    m.scatter(['ghost_sheet', 'old_trunk', 'candles', 'raven', 'toy_soldier_small', 'pumpkin', 'broomstick'], 10.5, 0.5, 17, 21.5, 7);
     // bedroom (W, front)
     m.prop('bed', 2, 3, 0); m.prop('nightstand', 3.2, 0.5, 0); m.prop('candles', 3.2, 0.5, 0, { y: U + 0.6 }); m.prop('wardrobe', 9.5, 2.5, -Math.PI / 2); m.prop('dresser', 6, 0.5, 0);
     m.prop('old_trunk', 2, 5.4, 0); m.prop('rocking_chair', 7, 8, 2.2); m.prop('rug_persian', 4, 7, 0, { fixed: true });
-    m.scatter(['slippers', 'ghost_sheet', 'cat_loaf', 'candelabra', 'teddy_bear', 'laundry_basket'], 1, 6, 9.4, 10.5, 4);
+    m.scatter(['slippers', 'ghost_sheet', 'cat_loaf', 'candelabra', 'teddy_small', 'laundry_basket'], 1, 6, 9.4, 10.5, 4);
     // witch's lab (W, back)
     m.prop('cauldron', 5, 16.5, 0); L(5, U + 0.9, 16.5, '#6aff7a', 1.3, 6, true);
     m.counter(0.2, 12, 0.9, 21.5, 0.9, 'wood_trim', 'wood_trim');
@@ -108,8 +108,8 @@ export default {
     m.prop('skeleton_model', 9.3, 12, -0.6); m.prop('lab_tank', 9.3, 21.3, -0.4); m.prop('owl_statue', 3, 21.4, Math.PI); m.prop('broomstick', 8, 21.4, 0.3);
     m.scatter(['mushroom', 'potion_1', 'spell_book', 'raven', 'skull', 'candles', 'pumpkin', 'jack_o_lantern'], 2, 12.5, 9, 20.5, 6);
     // nursery (E, back)
-    m.prop('rocking_horse', 24, 15, 0.6); m.prop('toy_soldier', 26, 13, -0.4); m.prop('teddy_bear', 28.5, 20.5, -2.4); m.prop('bed', 28.6, 13.5, -Math.PI / 2); m.prop('jack_in_box', 22, 19.5, 0.3);
-    m.scatter(['toy_block_0', 'toy_block_3', 'toy_car', 'toy_drum', 'dice_giant', 'stacking_rings', 'spinning_top', 'ghost_sheet', 'alien_plushie', 'toy_train'], 20.6, 11.6, 29.4, 21.4, 9);
+    m.prop('rocking_horse_small', 24, 15, 0.6); m.prop('toy_soldier_small', 26, 13, -0.4); m.prop('teddy_small', 28.5, 20.5, -2.4); m.prop('bed', 28.6, 13.5, -Math.PI / 2); m.prop('jack_in_box_small', 22, 19.5, 0.3);
+    m.scatter(['toy_block_small_0', 'toy_block_small_3', 'toy_car_small', 'toy_drum_small', 'dice_small', 'stacking_rings_small', 'spinning_top_small', 'ghost_sheet', 'alien_plush_small', 'toy_train_small', 'toy_soldier_small', 'piggy_bank_small'], 20.6, 11.6, 29.4, 21.4, 12);
     // bathroom (E, front)
     m.prop('bathtub', 28.6, 2, Math.PI / 2); m.prop('toilet', 21, 0.6, 0); m.prop('sink_cabinet', 23, 0.4, 0); m.prop('rubber_duck', 28.6, 2.6, 0.4, { y: U + 0.55 });
     m.scatter(['rubber_duck', 'laundry_basket', 'toilet_paper_pack', 'bucket', 'mop_bucket', 'broom'], 20.8, 4, 29, 10.4, 5);

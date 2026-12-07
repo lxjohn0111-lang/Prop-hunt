@@ -26,7 +26,7 @@ export default {
     m.wall(0, 0, 0, 30, { h: H, y0: Y, s: 'stone_wall', s2: 'plaster_green', open: win([6, 14, 25]), base: 'dark_trim', baseSide: 1 });
     m.wall(44, 0, 44, 30, { h: H, y0: Y, s: 'plaster_pink', s2: 'stone_wall', open: win([7, 22]), base: 'dark_trim', baseSide: -1 });
     // interior walls
-    m.wall(16, 0, 16, 30, { h: H, y0: Y, s: 'plaster_green', s2: 'plaster_cream', open: [{ at: 5, w: 2.8, h: 3.4, frame: 'dark_trim' }, { at: 15, w: 2.8, h: 3.4, frame: 'dark_trim' }, { at: 25, w: 2.4, h: 3.0, frame: 'dark_trim' }], base: 'dark_trim' });
+    m.wall(16, 0, 16, 30, { h: H, y0: Y, s: 'plaster_green', s2: 'plaster_cream', open: [{ at: 5, w: 2.8, h: 3.4, frame: 'dark_trim' }, { at: 15, w: 2.8, h: 3.4, frame: 'dark_trim' }, { at: 22.9, w: 1.8, h: 3.0, frame: 'dark_trim' }], base: 'dark_trim' });
     m.wall(28, 0, 28, 30, { h: H, y0: Y, s: 'plaster_cream', s2: 'plaster_yellow', open: [{ at: 5, w: 2.8, h: 3.4, frame: 'dark_trim' }, { at: 12, w: 2.4, h: 3.0, frame: 'dark_trim' }, { at: 22, w: 2.8, h: 3.4, frame: 'dark_trim' }], base: 'dark_trim' });
     m.wall(0, 20, 16, 20, { h: H, y0: Y, s: 'plaster_green', s2: 'plaster_blue', open: [{ at: 8, w: 3, h: 3.4, frame: 'dark_trim' }], base: 'dark_trim' });
     m.wall(28, 15, 44, 15, { h: H, y0: Y, s: 'plaster_yellow', s2: 'plaster_pink', open: [{ at: 36, w: 3, h: 3.4, frame: 'dark_trim' }], base: 'dark_trim' });
@@ -45,7 +45,7 @@ export default {
     for (const x of [17.4, 26.6]) m.prop('museum_bench', x, 1.4, Math.PI / 2);
     // gift shop shelves
     for (const z of [7.4, 8.8]) { m.prop('metal_shelving', 25.4, z, Math.PI / 2); }
-    m.scatter(['toy_dino', 'globe', 'crystal_ball', 'alien_plushie', 'teddy_bear', 'textbook_stack', 'toy_rocket', 'puzzle_cube', 'geode', 'cardboard_box'], 22.5, 6.5, 27.5, 9.5, 6);
+    m.scatter(['toy_dino_small', 'globe', 'crystal_ball', 'alien_plush_small', 'teddy_small', 'textbook_stack', 'toy_rocket_small', 'puzzle_cube_small', 'geode', 'cardboard_box'], 22.5, 6.5, 27.5, 9.5, 6);
     m.prop('potted_plant', 16.6, 0.6); m.prop('potted_plant', 27.4, 0.6); m.prop('wet_floor_sign', 21, 2.2, 0.4); m.prop('trash_can', 27.4, 4.4);
     m.onWall('poster_team', 'n', 19, 10, 2.0);
     // ---------------- dinosaur hall (0..16, 0..20)
@@ -53,10 +53,10 @@ export default {
     m.prop('dino_skeleton', 8, 10, 0.3, { y: Y + 0.5, fixed: true });
     m.prop('rope_post', 2.4, 10, Math.PI / 2); m.prop('rope_post', 13.6, 10, Math.PI / 2);
     for (const [x, z] of [[2, 2], [14, 2], [2, 18], [14, 18]]) m.prop('pedestal', x, z);
-    m.prop('dino_skull', 2, 2, 0.4, { y: Y + 1.06 }); m.prop('geode', 14, 2, 0, { y: Y + 1.06 }); m.prop('fossil_slab', 2, 18, 0.2, { y: Y + 1.06 }); m.prop('toy_dino', 14, 18, -0.6, { y: Y + 1.06 });
+    m.prop('dino_skull', 2, 2, 0.4, { y: Y + 1.06 }); m.prop('geode', 14, 2, 0, { y: Y + 1.06 }); m.prop('fossil_slab', 2, 18, 0.2, { y: Y + 1.06 }); m.prop('toy_dino_small', 14, 18, -0.6, { y: Y + 1.06 });
     m.prop('display_case', 6, 0.6, 0); m.prop('display_case', 10, 0.6, 0); m.prop('display_case', 6, 19.4, Math.PI);
     m.prop('fossil_slab', 8, 19.4, Math.PI); m.prop('museum_bench', 8, 4, 0); m.prop('info_kiosk', 15.4, 9, -Math.PI / 2);
-    m.scatter(['rock', 'fossil_slab', 'dino_skull', 'geode', 'toy_dino', 'skull', 'wet_floor_sign', 'safety_barrier', 'mop_bucket'], 1, 1, 15, 19, 10);
+    m.scatter(['rock', 'fossil_slab', 'dino_skull', 'geode', 'toy_dino_small', 'skull', 'wet_floor_sign', 'safety_barrier', 'mop_bucket'], 1, 1, 15, 19, 10);
     m.onWall('painting_2', 'w', 0, 10, 2.4);
     // ---------------- egyptian wing (28..44, 0..15)
     m.box(34, Y, 4.5, 38, Y + 0.3, 10.5, 'sand', { bevel: 0.05 });
@@ -79,7 +79,7 @@ export default {
     m.prop('meteorite', 8, 25, 0.4); m.prop('telescope', 2, 28.6, 0.8); m.prop('globe_antique', 14.5, 28.6); m.prop('skeleton_model', 1.2, 21.4, 0.6);
     m.prop('display_case', 5, 21, 0); m.prop('display_case', 11, 21, 0); m.prop('lab_tank', 14.8, 21.4, -0.4); m.prop('microscope', 4, 28.8, 0);
     m.prop('space_suit', 12, 29, Math.PI); m.prop('space_helmet', 9, 29.2, Math.PI); m.prop('toy_rocket', 1.3, 25, 0.2);
-    m.scatter(['geode', 'meteorite', 'globe', 'microscope', 'space_helmet', 'alien_plushie', 'crystal_ball', 'rock'], 1, 21, 15, 29, 8);
+    m.scatter(['geode', 'meteorite', 'globe', 'microscope', 'space_helmet', 'alien_plush_small', 'crystal_ball', 'rock'], 1, 21, 15, 29, 8);
     // ---------------- atrium (16..28, 10..30) + mezzanine at 3m along the south wall
     const MZ = 3;
     m.box(16.1, MZ - 0.25, 24, 27.9, MZ, 29.9, 'marble', { bevel: 0.01 });

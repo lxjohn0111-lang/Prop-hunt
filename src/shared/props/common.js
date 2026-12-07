@@ -271,3 +271,23 @@ def('wood_bench', { name: 'Bench', tags: ['common', 'camp', 'museum', 'school'] 
     b.box(0.05, 0.04, 0.36, { x: s * 0.6, y: 0.4, m: 'iron', c: '#2d2f31' });
   }
 });
+
+// ---------------------------------------------------------------- dressing room
+def('mirror_stand', { name: 'Standing Mirror', tags: ['common'] }, (b) => {
+  const wood = '#6b4226', tilt = -0.08;
+  // turned legs + feet
+  for (const s of [-1, 1]) {
+    b.lathe([[0.03, 0], [0.034, 0.08], [0.022, 0.2], [0.028, 0.5], [0.02, 0.9], [0.026, 1.02], [0.018, 1.06]], { x: s * 0.34, m: 'woodfine', c: wood, seg: 12 });
+    b.box(0.07, 0.04, 0.46, { x: s * 0.34, y: 0.02, m: 'woodfine', c: wood, bevel: 0.012 });
+    b.sphere(0.03, { x: s * 0.34, y: 1.08, m: 'brass', c: '#d6a640' });
+    b.cyl(0.018, 0.018, 0.04, { x: s * 0.315, y: 0.85, rz: Math.PI / 2, m: 'brass', c: '#d6a640' }); // pivot knob
+  }
+  b.cyl(0.018, 0.018, 0.68, { y: 0.16, rz: Math.PI / 2, m: 'woodfine', c: wood });
+  // tilting oval frame with mirror glass
+  b.at({ y: 0.85, rx: tilt }, () => {
+    b.at({ sx: 0.62, sy: 1.0 }, () => b.torus(0.5, 0.035, { rseg: 10, seg: 40, m: 'woodfine', c: wood }));
+    b.at({ sx: 0.6, sy: 0.97 }, () => b.cyl(0.5, 0.5, 0.012, { rx: Math.PI / 2, z: -0.004, m: 'chrome', c: '#e8eef2', seg: 40, bevel: 0.002 }));
+    b.at({ sx: 0.6, sy: 0.97 }, () => b.cyl(0.5, 0.5, 0.01, { rx: Math.PI / 2, z: 0.01, m: 'woodpaint', c: '#3b2418', seg: 40, bevel: 0.002 }));
+    b.sphere(0.035, { y: 0.52, m: 'woodfine', c: wood }); b.cone(0.022, 0.05, { y: 0.56, m: 'woodfine', c: wood });
+  });
+});

@@ -58,10 +58,11 @@ export default {
     m.prop('globe_antique', 1.0, 2.5, 0.8); m.prop('pet_bowl', 9.0, 3.2); m.prop('slippers', 3.5, 7.9, 0.3);
     m.onWall('portrait_0', 'n', 2.5, 0, 1.5); m.onWall('painting_0', 's', 3, 10, 1.4); m.onWall('cuckoo_clock', 'e', 10, 2.2, 1.7); m.onWall('painting_3', 'w', 0, 8, 1.4);
     // ---- kitchen
-    m.counter(10.2, 0.1, 15.5, 0.8); m.counter(17.2, 0.8, 17.9, 5.0);
+    m.counter(10.2, 0.1, 15.5, 0.8); m.counter(17.2, 0.8, 17.9, 2.85);
     m.prop('fridge', 16.6, 0.5, 0, { y: Y }); m.prop('stove', 12.2, 0.45, 0, { y: Y });
     for (const [t, x] of [['toaster', 10.8], ['kettle', 13.4], ['microwave', 14.6], ['teapot', 11.6], ['cookie_jar', 15.2]]) m.prop(t, x, 0.42, 0);
-    for (const [t, z] of [['bread_loaf', 1.4], ['flour_bag', 2.1], ['milk_carton', 2.6], ['egg_carton', 3.2], ['coffee_machine', 4.2]]) m.prop(t, 17.55, z, -Math.PI / 2);
+    for (const [t, z] of [['bread_loaf', 1.1], ['flour_bag', 1.6], ['milk_carton', 2.05], ['egg_carton', 2.5]]) m.prop(t, 17.55, z, -Math.PI / 2);
+    m.prop('coffee_machine', 15.05, 0.42, 0);
     const kt = m.prop('kitchen_table', 13.5, 4.5, 0.1);
     for (const [dx, dz, y] of [[0, -0.8, 0], [0, 0.8, Math.PI], [-0.8, 0, Math.PI / 2], [0.8, 0, -Math.PI / 2]]) m.prop('kitchen_chair', 13.5 + dx, 4.5 + dz, y + 0.1 + (r() - 0.5) * 0.3);
     m.on(kt, 'pie', 0, 0); m.on(kt, 'coffee_mug_1', 0.3, 0.25); m.on(kt, 'banana_bunch', -0.3, -0.2, 0.6);
@@ -71,15 +72,15 @@ export default {
     m.prop('grandfather_clock', 17.7, 9.0, -Math.PI / 2); m.prop('coat_rack', 10.5, 9.0);
     const dt = m.prop('kitchen_table', 14, 13, 0); m.on(dt, 'vase_flowers', 0, 0); m.on(dt, 'candelabra', 0.35, 0.2);
     for (const [dx, dz, y] of [[0, -0.8, 0], [0, 0.8, Math.PI], [-0.8, 0, Math.PI / 2], [0.8, 0, -Math.PI / 2]]) m.prop('kitchen_chair', 14 + dx, 13 + dz, y);
-    m.prop('dresser', 14, 17.6, Math.PI); m.prop('laundry_basket', 11, 16.8); m.prop('washing_machine', 12.0, 17.6, Math.PI);
-    m.prop('potted_plant', 17.4, 17.4); m.prop('old_trunk', 10.8, 11.5, Math.PI / 2); m.prop('rug_stripe', 14, 10.5, Math.PI / 2, { fixed: true });
+    m.prop('dresser', 16.2, 17.6, Math.PI); m.prop('laundry_basket', 11, 16.8); m.prop('washing_machine', 12.0, 17.6, Math.PI);
+    m.prop('potted_plant', 17.5, 17.45); m.prop('old_trunk', 10.8, 11.5, Math.PI / 2); m.prop('rug_stripe', 14, 10.5, Math.PI / 2, { fixed: true });
     m.onWall('painting_1', 'e', 18, 15, 1.5); m.onWall('portrait_1', 'n', 14, 8, 1.5);
     // ---- bedroom
     m.prop('rug_round', 5, 14, 0, { fixed: true });
     m.prop('bed', 4, 16.9, Math.PI); m.prop('nightstand', 2.6, 17.6, Math.PI); m.prop('nightstand', 5.4, 17.6, Math.PI);
-    m.prop('table_lamp', 2.6, 17.6, 0, { y: Y + 0.63 }); m.prop('alarm_clock', 5.4, 17.6, Math.PI, { y: Y + 0.63, });
+    m.prop('table_lamp', 2.6, 17.6, 0, { y: Y + 0.63 }); m.prop('alarm_clock_small', 5.4, 17.6, Math.PI, { y: Y + 0.63, });
     m.prop('wardrobe', 9.5, 16.5, -Math.PI / 2); m.prop('dresser', 0.4, 12.5, Math.PI / 2); m.prop('rocking_chair', 8, 12, -2.4);
-    m.prop('knitting_basket', 7.2, 11.4); m.prop('slippers', 5.3, 15.2, 0.4); m.prop('teddy_bear', 4, 16.6, Math.PI, { y: Y + 0.6, }); m.prop('cat_loaf', 3.6, 15.9, 0.8, { y: Y + 0.68 });
+    m.prop('knitting_basket', 7.2, 11.4); m.prop('slippers', 5.3, 15.2, 0.4); m.prop('teddy_small', 4.4, 16.3, Math.PI, { y: Y + 0.62, }); m.prop('cat_loaf', 3.6, 15.9, 0.8, { y: Y + 0.68 });
     m.prop('laundry_basket', 1.0, 10.7); m.prop('floor_lamp', 9.4, 10.6);
     m.onWall('painting_5', 'n', 5, 10, 1.6); m.onWall('portrait_0', 'w', 0, 15.5, 1.6);
     // ---- bathroom

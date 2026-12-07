@@ -58,9 +58,9 @@ export default {
     for (let i = 0; i < 8; i++) m.prop('toy_block_' + i, 18 + (i % 4) * 0.82, 20 + Math.floor(i / 4) * 0.82, 0);
     m.prop('toy_block_2', 18.4, 20.4, 0.2, { y: 0.86 }); m.prop('toy_block_5', 19.2, 20.4, -0.1, { y: 0.86 });
     const toys = ['toy_car', 'beach_ball', 'toy_robot', 'toy_train', 'crayon_0', 'crayon_1', 'crayon_2', 'crayon_3', 'toy_rocket', 'toy_drum', 'puzzle_cube', 'dice_giant', 'toy_dino', 'stacking_rings', 'spinning_top', 'xylophone', 'giant_book', 'giant_pencil', 'marble_giant', 'toy_plane', 'jack_in_box', 'piggy_bank', 'alarm_clock', 'building_brick_0', 'building_brick_1', 'building_brick_2', 'building_brick_3', 'toy_soldier', 'rocking_horse', 'teddy_bear', 'giant_duck', 'alien_plushie', 'soccer_ball', 'basketball', 'toy_block_0', 'toy_block_3', 'toy_block_6'];
-    m.scatter(toys, 3, 3, 24, 20, 34);
-    m.scatter(toys, 15, 3, 37, 28, 30);
-    m.scatter(toys, 3, 20, 29, 34, 14);
+    m.scatter(toys, 3, 3, 24, 20, 34, { floorOk: true });
+    m.scatter(toys, 15, 3, 37, 28, 30, { floorOk: true });
+    m.scatter(toys, 3, 20, 29, 34, 14, { floorOk: true });
     m.scatter(['marble_giant', 'crayon_1', 'building_brick_0', 'dice_giant', 'toy_car', 'toy_block_4'], 3, 23, 13, 34, 8, { maxY: 2.0 }); // under the bed
     m.prop('teddy_bear', 7, 28, 0.4, { y: 4.9 }); m.prop('toy_soldier', 11, 26, -0.6, { y: 4.9 }); m.prop('beach_ball', 5, 24.5, 0, { y: 4.9 });
     m.hunterBox = { x0: 30, z0: 24.5, x1: 38.5, z1: 29.5 };

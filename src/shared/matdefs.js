@@ -54,9 +54,9 @@ export const MAT = {
 
 // Surface styles for map statics (walls / floors). c = base color.
 export const STYLE = {
-  wood_floor:   { m: 'wood', l: 'planks', s: 0.7, c: '#9a6b43', uvs: 2.0, r: 0.5 },
-  dark_floor:   { m: 'wood', l: 'planks', s: 0.7, c: '#5e3f2b', uvs: 2.0, r: 0.45 },
-  light_floor:  { m: 'wood', l: 'planks', s: 0.6, c: '#c79f74', uvs: 2.0, r: 0.5 },
+  wood_floor:   { m: 'wood', l: 'planks', s: 0.7, c: '#9a6b43', uvs: 1.7, r: 0.5 },
+  dark_floor:   { m: 'wood', l: 'planks', s: 0.7, c: '#5e3f2b', uvs: 1.7, r: 0.45 },
+  light_floor:  { m: 'wood', l: 'planks', s: 0.6, c: '#c79f74', uvs: 1.7, r: 0.5 },
   carpet_blue:  { m: 'carpet', c: '#3a5376', l: 'fabric', uvs: 0.35, s: 0.3 },
   carpet_grey:  { m: 'carpet', c: '#5d5c5f', l: 'fabric', uvs: 0.35, s: 0.3 },
   carpet_red:   { m: 'carpet', c: '#8e3a35', l: 'fabric', uvs: 0.35, s: 0.3 },

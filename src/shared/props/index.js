@@ -12,3 +12,4 @@ import './pirate.js';
 import './space.js';
 import './manor.js';
 import './museum.js';
+import './smalltoys.js';

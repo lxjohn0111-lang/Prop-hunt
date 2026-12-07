@@ -68,7 +68,7 @@ export default {
     m.prop('parrot_perch', -9, 3, 0.4); m.onWall('painting_3', 'n', -15, 2, 1.6);
     // ---- beach clutter
     for (const [x, z] of [[-22, -4], [-6, 20], [16, 18], [20, -2], [8, 14], [-20, 16], [14, 5], [22, 10]]) m.prop('palm_tree', x, z, r() * 6, { fixed: true });
-    m.prop('beach_umbrella', 6, 8, 0.2); m.prop('sand_castle', 9, 10, 0.3); m.prop('beach_ball', 4, 9); m.prop('cooler', 7, 9.8, 0.6); m.prop('camp_chair', 5, 7, 0.4);
+    m.prop('beach_umbrella', 6, 8, 0.2); m.prop('sand_castle', 9, 10, 0.3); m.prop('beach_ball_small', 4, 9); m.prop('cooler', 7, 9.8, 0.6); m.prop('camp_chair', 5, 7, 0.4);
     m.prop('rowboat', 18, -4, 0.6); m.prop('pirate_flag', 0, -5.5, 0, { fixed: true }); m.prop('tiki_torch', -4, 2); m.prop('tiki_torch', 4, 2);
     m.lights.push({ x: -4, y: 2.1, z: 2, c: '#ff9a40', k: 0.9, r: 7, flicker: true }, { x: 4, y: 2.1, z: 2, c: '#ff9a40', k: 0.9, r: 7, flicker: true });
     m.scatter(['coconut', 'coconut_half', 'starfish', 'seashell', 'treasure_chest', 'treasure_open', 'gold_pile', 'message_bottle', 'wood_barrel', 'ship_crate', 'anchor', 'rope_coil', 'cannonballs', 'lifebuoy', 'skull', 'giant_duck', 'beach_ball', 'rock', 'lantern', 'rum_barrel', 'parrot_perch', 'sand_castle', 'kayak_paddle', 'fishing_rod'], -23, -5.5, 23, 21.5, 55);

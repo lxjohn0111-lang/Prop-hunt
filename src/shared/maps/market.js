@@ -57,7 +57,7 @@ export default {
     for (const x of aisleX) { const d = m.prop('pallet_boxes', x, 18.3, 0); if (r() < 0.6) m.on(d, ['watermelon', 'pumpkin', 'cereal_box_1', 'soda_sixpack'][Math.floor(r() * 4)], 0, 0); }
     // freezer chests along the east wall + drink fridges (static, glowing)
     for (let z = 3; z < 26; z += 1.6) m.prop('freezer_chest', 39.2, z, -Math.PI / 2);
-    for (let x = 4; x < 34; x += 1.2) { m.box(x, 0, 0.15, x + 1.15, 2.3, 0.95, 'steel', { bevel: 0.01 }); m.box(x + 0.05, 0.15, 0.94, x + 1.1, 2.2, 0.97, 'glass'); m.box(x + 0.08, 2.0, 0.9, x + 1.07, 2.05, 0.92, 'glow_white', { solid: false }); for (const y of [0.5, 1.0, 1.5]) m.prop(['stock_soda', 'stock_milk'][Math.floor(r() * 2)], x + 0.58, 0.55, 0, { y, fixed: true, surface: false }); }
+    for (let x = 4; x < 34; x += 1.2) { if (Math.abs(x + 0.575 - 6) < 1.75 || Math.abs(x + 0.575 - 30) < 1.75) continue; m.box(x, 0, 0.15, x + 1.15, 2.3, 0.95, 'steel', { bevel: 0.01 }); m.box(x + 0.05, 0.15, 0.94, x + 1.1, 2.2, 0.97, 'glass'); m.box(x + 0.08, 2.0, 0.9, x + 1.07, 2.05, 0.92, 'glow_white', { solid: false }); for (const y of [0.5, 1.0, 1.5]) m.prop(['stock_soda', 'stock_milk'][Math.floor(r() * 2)], x + 0.58, 0.55, 0, { y, fixed: true, surface: false }); }
     // produce section
     for (let i = 0; i < 4; i++) m.prop('produce_stand', 4 + i * 2.2, 21.5, 0);
     for (let i = 0; i < 3; i++) { m.prop('apple_crate', 13 + i * 0.7, 21.5, 0.1); m.prop('apple_crate', 13.3 + i * 0.7, 22.2, -0.1); }

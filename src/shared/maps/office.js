@@ -115,7 +115,7 @@ export default {
     for (let i = 0; i < 4; i++) { m.prop('server_rack', 13.0 + i * 0.7, 27.5, Math.PI, { y: 0 }); }
     for (let i = 0; i < 3; i++) { m.prop('server_rack', 18.5 + i * 0.7, 23.5, 0, { y: 0 }); m.prop('server_rack', 18.5 + i * 0.7, 24.5, Math.PI, { y: 0 }); }
     m.prop('photocopier', 21.4, 20.0, -Math.PI / 2); m.prop('printer', 12.6, 19.3, Math.PI / 2);
-    m.prop('metal_shelving', 16.0, 18.5, 0);
+    m.prop('metal_shelving', 14.4, 18.5, 0);
     m.prop('paper_shredder', 12.5, 22.0, Math.PI / 2);
     m.scatter(['cardboard_box', 'cardboard_box_open', 'paper_stack', 'toolbox', 'pc_tower', 'monitor_4', 'desk_fan'], 12.5, 19.5, 18, 26.5, 7);
     m.prop('step_ladder', 21.3, 27.2, 0.3);

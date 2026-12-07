@@ -6,6 +6,13 @@ export function def(id, opts, build) {
   if (PROPS[id]) throw new Error('duplicate prop ' + id);
   PROPS[id] = { id, name: opts.name || title(id), tags: opts.tags || [], deco: !!opts.deco, solid: opts.solid, push: opts.push, hp: opts.hp, build, wall: !!opts.wall };
 }
+// a re-scaled copy of an existing prop (e.g. a normal-sized version of a Giant's Playroom toy)
+export function defScaled(id, baseId, k, opts = {}) {
+  const base = PROPS[baseId];
+  if (!base) throw new Error('defScaled: unknown base ' + baseId);
+  def(id, { name: opts.name || base.name, tags: opts.tags || base.tags, deco: base.deco, solid: opts.solid, push: opts.push, hp: opts.hp },
+    (b, r) => b.at({ s: k }, () => base.build(b, r)));
+}
 function title(id) { return id.replace(/_\d+$/, '').split('_').map((s) => s[0].toUpperCase() + s.slice(1)).join(' '); }
 
 // ---------------------------------------------------------------- helpers

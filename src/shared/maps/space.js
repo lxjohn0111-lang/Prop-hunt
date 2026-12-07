@@ -27,7 +27,7 @@ export default {
     for (const [x, z, y] of [[-5.6, -5.6, Math.PI * 0.25], [5.6, -5.6, -Math.PI * 0.25]]) m.prop('control_console', x, z, y);
     m.prop('vending_machine', -6.4, 4.5, Math.PI / 2); m.prop('vending_machine', -6.4, 3.4, Math.PI / 2); m.prop('water_cooler', 6.5, 4.6, -Math.PI / 2);
     m.prop('hydro_plant', 6.4, -3.4, -Math.PI / 2); m.prop('droid', 3.5, 2.5, 2.2); m.prop('o2_tank', -3.8, -5.9); m.prop('o2_tank', -3.2, -6.1, 0.4);
-    m.scatter(['space_crate', 'space_food', 'medkit', 'space_helmet', 'alien_plushie', 'cardboard_box', 'toolbox', 'water_jug', 'o2_tank', 'trash_can'], -6, -6, 6, 6, 12);
+    m.scatter(['space_crate', 'space_food', 'medkit', 'space_helmet', 'alien_plush_small', 'cardboard_box', 'toolbox', 'water_jug', 'o2_tank', 'trash_can'], -6, -6, 6, 6, 12);
     // ---- corridors (glass sides look out on the surface)
     const corridor = (x0, z0, x1, z1, sides, win) => { m.room(x0, z0, x1, z1, { h: 2.8, floor: 'metal_floor', wall: 'space_panel', wall2: 'metal_panel', ceil: 'metal_panel', sides, windows: win, frame: 'steel', light: 1, lightColor: '#cfe4ff', lightK: 0.8, lightR: 5 }); };
     corridor(-1.6, -11, 1.6, -7, 'we', [['w', -9, 2.6, 0.7, 1.5], ['e', -9, 2.6, 0.7, 1.5]]);
@@ -62,8 +62,8 @@ export default {
     m.prop('microwave', -23, -0.7, 0, { y: Y + 0.92 }); m.prop('coffee_machine', -21.8, -0.7, 0, { y: Y + 0.92 }); m.prop('space_food', -20.6, -0.7, 0.4, { y: Y + 0.92 }); m.prop('fridge', -11.6, -7.3, -Math.PI / 2);
     const kt = m.prop('kitchen_table', -15, 3.5, 0); m.on(kt, 'space_food', 0.2, 0); m.on(kt, 'coffee_mug_3', -0.3, 0.1);
     for (const [dx, y] of [[-0.8, Math.PI / 2], [0.8, -Math.PI / 2]]) m.prop('kitchen_chair', -15 + dx, 3.5, y);
-    m.prop('sofa', -15, 7.3, Math.PI); m.prop('crt_tv', -15, 1.3, 0); m.prop('alien_plushie', -15.5, 7.3, 0.3, { y: Y + 0.45 });
-    m.scatter(['laundry_basket', 'backpack', 'guitar', 'space_helmet', 'medkit', 'cardboard_box', 'trash_can', 'slippers', 'soccer_ball', 'toy_rocket'], -23.5, -7.5, -11.5, 7.5, 10);
+    m.prop('sofa', -15, 7.3, Math.PI); m.prop('crt_tv', -15, 1.3, 0); m.prop('alien_plush_small', -15.5, 7.3, 0.3, { y: Y + 0.45 });
+    m.scatter(['laundry_basket', 'backpack', 'guitar', 'space_helmet', 'medkit', 'cardboard_box', 'trash_can', 'slippers', 'soccer_ball', 'toy_rocket_small'], -23.5, -7.5, -11.5, 7.5, 10);
     // ---- garage (south) with airlock to the surface + catwalk
     const GH = 5;
     m.room(-11, 11, 11, 26, { h: GH, floor: 'metal_floor', wall: 'metal_panel', wall2: 'space_panel', ceil: 'metal_panel', base: 'hazard', frame: 'steel', doors: [['n', 0, 2.2, 2.4], ['s', 0, 5, 3.8]], windows: [['w', 18.5, 3, 1.2, 1.4]], light: 4, lightColor: '#e6f0ff', lightR: 10, lamp: 'fluoro_light' });
@@ -87,7 +87,7 @@ export default {
     m.stairs(-19, 21, -17, 25, 'n', 0, 2.0, 'metal_floor', 8);
     m.prop('radar_dish', 16, 18, 0.7, { fixed: true }); m.prop('radar_dish', -28, -6, 2.4, { fixed: true });
     m.prop('moon_rover', 18, 28, 2.1); m.prop('space_suit', 4, 29, 0.3);
-    m.scatter(['meteorite', 'rock', 'space_crate', 'o2_tank', 'space_helmet', 'moon_rover', 'radar_dish', 'barrel_plastic', 'jerrycan', 'cable_spool', 'toy_rocket', 'alien_plushie', 'space_food', 'droid'], -33, -33, 33, 33, 40, { gap: 0.6 });
+    m.scatter(['meteorite', 'rock', 'space_crate', 'o2_tank', 'space_helmet', 'moon_rover', 'radar_dish', 'barrel_plastic', 'jerrycan', 'cable_spool', 'space_food', 'droid'], -33, -33, 33, 33, 40, { gap: 0.6 });
     for (let i = 0; i < 16; i++) { const x = -32 + r() * 64, z = -32 + r() * 64; if (Math.abs(x) < 26 && Math.abs(z) < 28) continue; if (m.free(x, z, 2)) m.cbox(x, 0, z, 1 + r() * 2, 0.5 + r() * 1.6, 1 + r() * 2, 'rock', { c: '#77757c', bevel: 0.2 }); }
     m.light(0, 3, 28, '#bfe0ff', 1.0, 10); m.light(25, 3, 0, '#bfe0ff', 0.8, 9); m.light(-26, 3, 0, '#bfe0ff', 0.8, 9);
     m.fence(-34, -34, 34, 34, 16);
