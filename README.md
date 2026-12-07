@@ -72,7 +72,8 @@ through the data module (falling back to localStorage).
 
 ## Dev tools
 
-- `mapview.html?map=office&q=high&cam=x,y,z,yaw,pitch` fly-through map viewer.
+- `mapview.html?map=office&q=high&cam=x,y,z,yaw,pitch` fly-through map viewer
+  (`&bump=0`, `&outline=0`, `&bloom=0`, `&grain=0` switch single rendering effects off for comparisons).
 - `gallery.html` prop gallery.
 - `node tools/checkmaps.mjs` validates every map (floating props, spawns, navigation connectivity).
 - `node tools/sim.js [secs] [map]` runs a headless match with bots.

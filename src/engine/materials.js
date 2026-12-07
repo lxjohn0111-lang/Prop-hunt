@@ -37,6 +37,7 @@ vec3 ppPerturb( vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float faceDir ) {
   vec3 R2 = cross( vN, vSigmaX );
   float fDet = dot( vSigmaX, R1 ) * faceDir;
   vec3 vGrad = sign( fDet ) * ( dHdxy.x * R1 + dHdxy.y * R2 );
+  vGrad *= min( 1.0, abs( fDet ) * 0.7 / max( length( vGrad ), 1e-9 ) );
   return normalize( abs( fDet ) * surf_norm - vGrad );
 }
 `;
@@ -47,9 +48,9 @@ const FRAG_COLOR = /* glsl */`
   float dLabel = step( dUv.x, -500.0 );
   vec2 lUv = dUv + vec2( 1000.0, 0.0 );
   dUv = mix( dUv, lUv * 6.0, dLabel );
-  float dH = texture( uDetail, vec3( dUv, dLayer ) ).r;
+  float dH0 = texture( uDetail, vec3( dUv, dLayer ) ).r;
   float dMicro = texture( uDetail, vec3( dUv * 5.37 + 0.31, 1.0 ) ).r;
-  dH = mix( 0.5, dH + ( dMicro - 0.5 ) * 0.12, dStr );
+  float dH = mix( 0.5, dH0 + ( dMicro - 0.5 ) * 0.12, dStr );
   vec3 baseCol = vColor.rgb * ( 1.0 + ( dH - 0.5 ) * 2.0 );
   vec4 lab = texture( uAtlas, lUv );
   baseCol = mix( baseCol, lab.rgb * ( 0.9 + dH * 0.2 ), lab.a * dLabel );
@@ -79,8 +80,21 @@ function patch(mat, key, opts = {}) {
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.y;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   {
-    vec2 dHdxy = vec2( dFdx( dH ), dFdy( dH ) ) * uBump * ( 1.0 - dLabel * 0.7 ) * ( 0.15 + dStr * 1.6 ) * ( 1.0 - 0.85 * smoothstep( 3.0, 16.0, length( vViewPosition ) ) );
+    // fade the bump out once the detail texture is minified (sub-pixel detail only makes sparkle noise),
+    // and hand that lost micro-relief back to the surface as roughness instead
+    vec2 uvx = dFdx( dUv ), uvy = dFdy( dUv );
+    float lod = 0.5 * log2( max( max( dot( uvx, uvx ), dot( uvy, uvy ) ) * 65536.0, 1e-6 ) );
+    float bFade = ( 1.0 - smoothstep( -0.5, 1.6, lod ) ) * ( 1.0 - 0.8 * smoothstep( 4.0, 18.0, length( vViewPosition ) ) );
+    // height gradient from texel-space finite differences (smooth per pixel, unlike 2x2-quad dFdx)
+    const float dE = 1.0 / 256.0;
+    vec2 gUV = vec2( texture( uDetail, vec3( dUv + vec2( dE, 0.0 ), dLayer ) ).r - dH0, texture( uDetail, vec3( dUv + vec2( 0.0, dE ), dLayer ) ).r - dH0 ) * ( dStr / dE );
+    vec2 dHdxy = vec2( dot( gUV, uvx ), dot( gUV, uvy ) ) * uBump * ( 1.0 - dLabel * 0.7 ) * ( 0.15 + dStr * 1.6 ) * bFade;
     normal = ppPerturb( - vViewPosition, normal, dHdxy, faceDirection );
+    roughnessFactor = clamp( roughnessFactor + ( 1.0 - bFade ) * dStr * 0.12, 0.03, 1.0 );
+    // specular anti-aliasing: widen highlights where the shading normal changes faster than a pixel
+    vec3 ndx = dFdx( normal ), ndy = dFdy( normal );
+    float nVar = dot( ndx, ndx ) + dot( ndy, ndy );
+    roughnessFactor = sqrt( clamp( roughnessFactor * roughnessFactor + min( nVar * 2.0, 0.42 ), 0.0, 1.0 ) );
   }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += baseCol * vSurf.w * uEmis;');
     if (opts.floorAO) sh.fragmentShader = sh.fragmentShader.replace('diffuseColor.rgb *= baseCol;', 'diffuseColor.rgb *= baseCol;\n { float fa = smoothstep(0.0, 0.85, vWY - uFloorY); float ao = mix(uFloorAO, 1.0, fa * fa * (3.0 - 2.0 * fa)); ao = mix(ao, 1.0, clamp(vWNY * 1.5, 0.0, 1.0)); diffuseColor.rgb *= ao; }');

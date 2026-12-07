@@ -1,7 +1,7 @@
 // Debug map viewer: ?map=office&q=high&cam=x,y,z,yaw,pitch  (WASD + mouse drag to fly)
 import * as THREE from 'three';
 import { Renderer } from './engine/renderer.js';
-import { initMaterials } from './engine/materials.js';
+import { initMaterials, UNI } from './engine/materials.js';
 import { WorldView } from './engine/worldview.js';
 import { buildMap } from './shared/maps/index.js';
 
@@ -14,6 +14,8 @@ const map = buildMap(P.get('map') || 'office');
 const wv = new WorldView(R, map);
 Object.assign(R.grade, map.env.grade || {});
 if (map.env.exposure) R.grade.exposure = map.env.exposure;
+for (const k of ['outline', 'bloom', 'grain']) if (P.get(k)) R.grade[k] = +P.get(k);
+if (P.get('bump')) UNI.uBump.value = +P.get('bump');
 const hide = (P.get('hide') || '').split(',');
 wv.scene.traverse((o) => { if (hide.includes('props') && o.isInstancedMesh) o.visible = false; if (hide.includes('statics') && o.isMesh && !o.isInstancedMesh && o !== wv.skyMesh) o.visible = false; if (hide.includes('sky') && o === wv.skyMesh) o.visible = false; });
 const only = P.get('only'); if (only) wv.scene.traverse((o) => { if (o.isInstancedMesh) o.visible = wv.instanced.some((x) => x.type === only && (x.om === o || x.gm === o)); });
