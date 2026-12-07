@@ -115,6 +115,8 @@ const SFX = {
   sting(d, t) { melody(d, t, [[62, 0.25], [65, 0.25], [69, 0.25], [74, 1]], 260, 'sawtooth', 0.1); },
   decoy(d, t) { osc(d, 'sine', 600, t, 0.2, { f1: 200, vol: 0.2 }); },
   pop(d, t) { osc(d, 'sine', 900, t, 0.08, { f1: 200, vol: 0.4 }); noise(d, t, 0.1, { f: 2000, vol: 0.3 }); },
+  heart(d, t) { osc(d, 'sine', 72, t, 0.14, { f1: 38, vol: 0.9 }); osc(d, 'sine', 64, t + 0.2, 0.16, { f1: 34, vol: 0.6 }); },
+  whiz(d, t) { noise(d, t, 0.17, { f: 5200, f1: 1500, q: 4, vol: 0.3, a: 0.02 }); osc(d, 'sine', 2600, t, 0.13, { f1: 900, vol: 0.05 }); },
   tick(d, t) { osc(d, 'sine', 1500, t, 0.03, { vol: 0.08 }); },
   // ---- gun handling foley
   revolver(d, t) { noise(d, t, 0.28, { type: 'lowpass', f: 5200, f1: 400, vol: 0.85 }); osc(d, 'sine', 140, t, 0.3, { f1: 38, vol: 0.75 }); noise(d, t + 0.01, 0.5, { f: 900, f1: 300, q: 0.6, vol: 0.12, a: 0.04 }); osc(d, 'triangle', 2200, t + 0.03, 0.4, { f1: 1500, vol: 0.03 }); },

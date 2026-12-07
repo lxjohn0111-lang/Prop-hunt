@@ -21,9 +21,9 @@ export class HUD {
       <div class="bl panel" id="vitals"><div class="who"><span id="teamtag"></span><span id="disname"></span></div><div class="hpbar"><div id="hpfill"></div><span id="hptext">100</span></div><div id="extras"></div></div>
       <div class="br panel" id="ammo"><div class="wslots"><span data-w="smg">1</span><span data-w="shotgun">2</span><span data-w="revolver">3</span><span data-w="wrench">4</span></div><div class="ammo"><b id="ammonum">30</b><small id="ammomag">/ 30</small></div><div id="wname"></div></div>
       <div id="dmgnums"></div><div id="tags"></div>
-      <div id="vignette"></div>
-      <div id="blind"><div><div class="bt">YOU'RE A HUNTER</div><div class="bs">Props are hiding... you're released in</div><div class="bn" id="blindnum">25</div><div class="bh">Shoot props that look out of place. Missing costs you health!</div></div></div>
-      <div id="lobbybox" class="panel"><div class="lt">WAITING FOR PLAYERS</div><div class="ln"><b id="lobbynum">10</b></div><div class="ls" id="lobbysub">Bots will fill empty slots</div><div class="lh">Click any object to become it · <kbd>F</kbd> taunt · <kbd>Space</kbd> jump</div></div>
+      <div id="vignette"></div><div id="danger"></div>
+      <div id="blind"><div><div class="bt">HUNTER</div><div class="bn" id="blindnum">25</div></div></div>
+      <div id="lobbybox" class="panel"><div class="lt">STARTING</div><div class="ln"><b id="lobbynum">10</b></div><div class="ls" id="lobbysub"></div></div>
       <div id="spect" class="panel"></div>
       <div id="lockerbox" class="panel"></div>
       <div id="dress" class="panel"></div>
@@ -31,14 +31,21 @@ export class HUD {
       <div id="roundend"></div>
       <div id="vote" class="panel"></div>
       <div id="tauntmenu" class="panel"></div>
-      <div id="lockhint"><div><b>CLICK TO PLAY</b><small>WASD move · Mouse look · Esc menu</small></div></div>
+      <div id="lockhint"><div><b>CLICK TO PLAY</b></div></div>
+      <div id="tut"></div>
       <div id="badge"></div>
       <div id="help" class="panel"></div>
       <div id="loading"><div class="lcard"><div class="logo">PROP<span>PANIC</span></div><div class="lmap" id="loadmap"></div><div class="ltip" id="loadtip"></div><div class="lbar"><i id="loadbar"></i></div></div></div>`;
     document.body.appendChild(r);
-    this.el = {}; for (const id of ['hcount', 'pcount', 'phase', 'time', 'mapname', 'killfeed', 'center', 'toasts', 'crosshair', 'hitmark', 'prompt', 'vitals', 'teamtag', 'disname', 'hpfill', 'hptext', 'extras', 'ammo', 'ammonum', 'ammomag', 'wname', 'dmgnums', 'tags', 'vignette', 'blind', 'blindnum', 'lobbybox', 'lobbynum', 'lobbysub', 'spect', 'scoreboard', 'roundend', 'vote', 'tauntmenu', 'lockhint', 'badge', 'help', 'loading', 'loadmap', 'loadtip', 'loadbar', 'lockerbox', 'dress']) this.el[id] = r.querySelector('#' + id);
+    this.el = {}; for (const id of ['hcount', 'pcount', 'phase', 'time', 'mapname', 'killfeed', 'center', 'toasts', 'crosshair', 'hitmark', 'prompt', 'vitals', 'teamtag', 'disname', 'hpfill', 'hptext', 'extras', 'ammo', 'ammonum', 'ammomag', 'wname', 'dmgnums', 'tags', 'vignette', 'danger', 'blind', 'blindnum', 'lobbybox', 'lobbynum', 'lobbysub', 'spect', 'scoreboard', 'roundend', 'vote', 'tauntmenu', 'lockhint', 'badge', 'help', 'loading', 'loadmap', 'loadtip', 'loadbar', 'lockerbox', 'dress', 'tut']) this.el[id] = r.querySelector('#' + id);
     this.tags = new Map(); this.centerT = 0; this.hmT = 0;
     this._buildTauntMenu();
+    // customize panel: taps / clicks on any [data-a] element are forwarded to the game
+    this.el.dress.addEventListener('pointerdown', (e) => {
+      const t = e.target.closest('[data-a]'); if (!t) return;
+      e.preventDefault(); e.stopPropagation();
+      if (this.onDress) this.onDress(t.dataset.a, +(t.dataset.i || 0));
+    });
   }
   show(on) { this.root.style.display = on ? '' : 'none'; }
   // ---------------------------------------------------------------- top bar
@@ -64,13 +71,14 @@ export class HUD {
     if (m.team === TEAM.HUNTER) {
       e.ammonum.textContent = m.weapon === 'wrench' ? '∞' : (m.reloading ? '…' : m.ammo);
       e.ammomag.textContent = m.weapon === 'wrench' ? '' : '/ ' + m.mag;
-      e.wname.textContent = m.wname + (m.nades ? `  ·  ${m.nades}× bug bomb [G]` : '');
+      e.wname.textContent = m.wname + (m.nades ? `  ·  💣${m.nades}` : '');
       for (const s of e.ammo.querySelectorAll('[data-w]')) s.classList.toggle('on', s.dataset.w === m.weapon);
-      e.extras.innerHTML = '';
+      if (this._ex) { this._ex = ''; e.extras.innerHTML = ''; }
     } else if (m.team === TEAM.PROP) {
-      const tc = m.tauntCd > 0 ? `<span class="cd">♪ ${m.tauntCd.toFixed(1)}s</span>` : '<span class="ok">♪ Taunt [F]</span>';
-      e.extras.innerHTML = `${tc}<span class="${m.decoys ? 'ok' : 'cd'}">✦ Decoy ×${m.decoys} [G]</span><span class="${m.lock ? 'ok' : ''}">⟲ ${m.lock ? 'Rotation locked' : 'Lock rotation'} [R]</span>`;
-    } else e.extras.innerHTML = '';
+      const tc = m.tauntCd > 0 ? `<span class="cd">♪ ${m.tauntCd.toFixed(0)}</span>` : '<span class="ok">♪ <kbd>F</kbd></span>';
+      const html = `${tc}<span class="${m.decoys ? 'ok' : 'cd'}">✦${m.decoys} <kbd>G</kbd></span><span class="${m.lock ? 'ok' : ''}">⟲ <kbd>R</kbd></span>`;
+      if (html !== this._ex) { this._ex = html; e.extras.innerHTML = html; }
+    } else if (this._ex) { this._ex = ''; e.extras.innerHTML = ''; }
   }
   // ---------------------------------------------------------------- messages
   killfeed(html, cls = '') {
@@ -97,16 +105,18 @@ export class HUD {
   prompt(html) { const p = this.el.prompt; if (this._prompt === html) return; this._prompt = html; p.innerHTML = html || ''; p.classList.toggle('show', !!html); }
   crosshair(spread, mode) { const c = this.el.crosshair; c.style.setProperty('--sp', (6 + spread * 260).toFixed(1) + 'px'); c.dataset.mode = mode || ''; }
   damageFlash(k = 1) { const v = this.el.vignette; v.style.opacity = Math.min(0.9, 0.35 + k * 0.4); clearTimeout(this._dv); this._dv = setTimeout(() => { v.style.opacity = 0; }, 140); }
+  // heartbeat pulse at the screen edges (a hunter is close)
+  beat(k) { const v = this.el.danger; v.style.setProperty('--k', Math.min(0.85, 0.25 + k * 0.6).toFixed(2)); v.classList.remove('beat'); void v.offsetWidth; v.classList.add('beat'); }
   blind(on, secs) { this.el.blind.classList.toggle('show', on); if (on) this.el.blindnum.textContent = Math.max(0, Math.ceil(secs)); }
   lobby(on, secs, humans, total, canStart) {
     this.el.lobbybox.classList.toggle('show', on);
     if (on) {
       this.el.lobbynum.textContent = Math.max(0, Math.ceil(secs));
-      const sub = (humans > 1 ? `${humans} players here · bots fill the rest` : 'Bots will fill empty slots') + (canStart ? ' · <span class="start"><kbd>Enter</kbd> start now</span>' : '');
+      const sub = (humans > 1 ? `👥 ${humans}` : '') + (canStart ? ' <span class="start"><kbd>Enter</kbd> ▶</span>' : '');
       if (this._lsub !== sub) { this._lsub = sub; this.el.lobbysub.innerHTML = sub; }
     }
   }
-  spectate(name) { const s = this.el.spect; s.classList.toggle('show', !!name); if (name) s.innerHTML = `SPECTATING <b>${esc(name)}</b><small>Click to switch</small>`; }
+  spectate(name) { const s = this.el.spect; s.classList.toggle('show', !!name); if (name && s._n !== name) { s._n = name; s.innerHTML = `👁 <b>${esc(name)}</b>`; } }
   lockHint(on) { this.el.lockhint.classList.toggle('show', on); }
   badge(html) { this.el.badge.innerHTML = html || ''; }
   hideHelp() { clearTimeout(this._ht); this.el.help.classList.remove('show'); }
@@ -144,13 +154,13 @@ export class HUD {
     const won = d.myTeam === d.win;
     r.innerHTML = `<div class="re-card ${d.win === TEAM.HUNTER ? 'hunters' : 'props'}">
       <div class="re-title">${d.win === TEAM.HUNTER ? 'HUNTERS WIN' : 'PROPS WIN'}</div>
-      <div class="re-sub">${d.myTeam === TEAM.SPEC ? 'Next round starting soon' : won ? 'Victory! Nice work.' : 'So close! Next round you swap sides.'}</div>
+      <div class="re-sub">${d.myTeam === TEAM.SPEC ? '' : won ? '🏆' : '💥'}</div>
       ${d.mvp ? `<div class="re-mvp">★ MVP <b>${esc(d.mvp)}</b></div>` : ''}
-      <div class="re-xp"><div class="re-row"><span>Round score</span><b>+${d.score}</b></div><div class="re-row"><span>XP</span><b>+${d.xp}</b></div><div class="re-row"><span>Coins</span><b>+${d.coins}</b></div>
+      <div class="re-xp"><div class="re-nums"><span>⭐ <b>+${d.score}</b></span><span>XP <b>+${d.xp}</b></span><span>🪙 <b>+${d.coins}</b></span></div>
       <div class="lvl"><span>LVL ${d.level}</span><div class="xpbar"><i style="width:${(d.xpPct * 100).toFixed(0)}%"></i></div></div></div>
       ${d.levels ? `<div class="re-lvlup">LEVEL UP! → ${d.level}</div>` : ''}
-      ${d.canDouble ? '<button class="btn gold" id="dblxp">▶ Watch ad: DOUBLE XP</button>' : ''}
-      <div class="re-next">${d.last ? 'Map vote next…' : 'Next round: teams swap!'}</div></div>`;
+      ${d.canDouble ? '<button class="btn gold" id="dblxp">▶ 2× XP</button>' : ''}
+      <div class="re-next">${d.last ? '🗳' : '⇄ SWAP'}</div></div>`;
     r.classList.add('show');
     const b = r.querySelector('#dblxp'); if (b && d.onDouble) b.onclick = () => { b.disabled = true; b.textContent = 'Loading ad…'; d.onDouble((ok) => { b.textContent = ok ? 'XP doubled!' : 'No ad available'; }); };
   }
@@ -161,7 +171,7 @@ export class HUD {
     v.classList.add('show');
     if (v._opts !== opts.join()) {
       v._opts = opts.join();
-      v.innerHTML = `<div class="vt">VOTE FOR THE NEXT MAP</div><div class="vopts">${opts.map((m, i) => `<button class="vopt" data-m="${m}"><div class="vnum">${i + 1}</div><div class="vname">${esc(names[m] || m)}</div><div class="vc">0</div></button>`).join('')}</div><div class="vh">Click or press 1 · 2 · 3</div>`;
+      v.innerHTML = `<div class="vt">NEXT MAP?</div><div class="vopts">${opts.map((m, i) => `<button class="vopt" data-m="${m}"><div class="vnum">${i + 1}</div><div class="vname">${esc(names[m] || m)}</div><div class="vc">0</div></button>`).join('')}</div>`;
       for (const b of v.querySelectorAll('.vopt')) b.onclick = () => onVote(b.dataset.m);
     }
     v.querySelectorAll('.vopt').forEach((b, i) => { b.querySelector('.vc').textContent = counts[i] || 0; b.classList.toggle('mine', b.dataset.m === mine); });
@@ -178,23 +188,29 @@ export class HUD {
     const b = this.el.lockerbox;
     if (!d) { b.classList.remove('show'); this._lk = null; return; }
     b.classList.add('show');
-    const html = `<div class="lkt">READY ROOM</div><div class="lkn ${d.secs <= 5 ? 'hot' : ''}">RELEASED IN <b>${d.secs}</b></div><div class="lks">Range score <b>${d.score}</b>${d.best ? ` · best <b>${d.best}</b>` : ''}</div><div class="lkh"><kbd>C</kbd> customize · <kbd>F</kbd> spin · <kbd>V</kbd> inspect · shoot the targets!</div>`;
+    const html = `<span class="lkn ${d.secs <= 5 ? 'hot' : ''}">⏱ <b>${d.secs}</b></span><span class="lks">🎯 <b>${d.score}</b>${d.best ? `<small> / ${d.best}</small>` : ''}</span>`;
     if (html !== this._lk) { this._lk = html; b.innerHTML = html; }
   }
-  // d: { cats:[{k,label}], cat, items:[{name, sw:[a,b] | icon, own, eq, price}], idx, coins } or null
+  // d: { cats:[{k,icon}], cat, items:[{name, sw:[a,b] | icon, own, eq, price}], idx, coins } or null
   dressing(d) {
     const el = this.el.dress;
     if (!d) { el.classList.remove('show'); this._dr = null; return; }
     el.classList.add('show');
     const it = d.items[d.idx];
-    const html = `<div class="drt">CUSTOMIZE</div>
-      <div class="drc">${d.cats.map((c, i) => `<span class="${i === d.cat ? 'on' : ''}">${c.label}</span>`).join('')}</div>
-      <div class="drname"><i>◀</i><b>${esc(it.name)}</b><i>▶</i></div>
-      <div class="drgrid">${d.items.map((x, i) => `<div class="dri ${i === d.idx ? 'cur' : ''} ${x.eq ? 'eq' : ''} ${x.own ? '' : 'lock'}">${x.icon ? `<span class="ic">${x.icon}</span>` : `<span class="sw" style="background:linear-gradient(135deg, ${x.sw[0]} 55%, ${x.sw[1]} 55%)"></span>`}</div>`).join('')}</div>
-      <div class="drst">${it.eq ? '<span class="ok">✔ EQUIPPED</span>' : it.own ? '<kbd>Space</kbd> Equip' : `<kbd>Space</kbd> Buy for <b class="${d.coins >= it.price ? 'ok' : 'no'}">🪙 ${it.price}</b>`}</div>
-      <div class="drco">You have 🪙 <b>${d.coins}</b></div>
-      <div class="drh"><kbd>A</kbd><kbd>D</kbd> browse · <kbd>W</kbd><kbd>S</kbd> category · mouse to turn · <kbd>C</kbd> done</div>`;
+    const act = it.eq ? '<span class="ok">✔</span>' : it.own ? 'EQUIP' : `<span class="${d.coins >= it.price ? '' : 'no'}">🪙 ${it.price}</span>`;
+    const html = `<div class="drtop"><div class="drc">${d.cats.map((c, i) => `<span data-a="cat" data-i="${i}" class="${i === d.cat ? 'on' : ''}">${c.icon}</span>`).join('')}</div><span class="drx" data-a="close">✕</span></div>
+      <div class="drname"><i data-a="prev">◀</i><b>${esc(it.name)}</b><i data-a="next">▶</i></div>
+      <div class="drgrid">${d.items.map((x, i) => `<div data-a="item" data-i="${i}" class="dri ${i === d.idx ? 'cur' : ''} ${x.eq ? 'eq' : ''} ${x.own ? '' : 'lock'}">${x.icon ? `<span class="ic">${x.icon}</span>` : `<span class="sw" style="background:linear-gradient(135deg, ${x.sw[0]} 55%, ${x.sw[1]} 55%)"></span>`}</div>`).join('')}</div>
+      <div class="drbuy ${it.eq ? 'on' : ''}" data-a="buy">${act}</div>
+      <div class="drco">🪙 <b>${d.coins}</b></div>`;
     if (html !== this._dr) { this._dr = html; el.innerHTML = html; }
+  }
+  // interactive tutorial: one short line, optional key / button glyph, bounces in
+  tut(html) {
+    const t = this.el.tut;
+    if (this._tut === (html || '')) return; this._tut = html || '';
+    if (!html) { t.classList.remove('show'); return; }
+    t.innerHTML = html; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
   }
   update(dt) {
   }

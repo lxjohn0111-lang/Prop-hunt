@@ -18,17 +18,39 @@ export class Input {
     addEventListener('keyup', (e) => { this.keys.delete(e.code); });
     addEventListener('blur', () => { this.keys.clear(); this.m0 = this.m2 = false; if (this.soft) this._setSoft(false); });
     canvas.addEventListener('mousedown', (e) => {
+      if (this.uiMode) { this.dragging = true; return; } // free cursor (customizing): drag to turn the camera
       if (!this.locked && !this.isTouch) { this.requestLock(); return; }
       if (e.button === 0) { this.m0 = true; this.m0hit = true; } if (e.button === 2) { this.m2 = true; this.m2hit = true; }
     });
-    addEventListener('mouseup', (e) => { if (e.button === 0) this.m0 = false; if (e.button === 2) this.m2 = false; });
-    addEventListener('mousemove', (e) => { if (this.locked) { this.dx += e.movementX || 0; this.dy += e.movementY || 0; } });
+    addEventListener('mouseup', (e) => { this.dragging = false; if (e.button === 0) this.m0 = false; if (e.button === 2) this.m2 = false; });
+    addEventListener('mousemove', (e) => {
+      if (this.uiMode) { if (this.dragging) { this.dx += e.movementX || 0; this.dy += e.movementY || 0; } return; }
+      if (this.locked) { this.dx += e.movementX || 0; this.dy += e.movementY || 0; }
+    });
     addEventListener('wheel', (e) => { if (this.locked) this.wheel += Math.sign(e.deltaY); }, { passive: true });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === this.canvas) this.everLocked = true; if (!this.locked) { this.keys.clear(); this.m0 = this.m2 = false; this.onUnlock && this.onUnlock(); } else this.onLock && this.onLock(); });
     if (this.isTouch) { this._touchUI(); document.body.classList.add('touch'); }
   }
-  get locked() { return document.pointerLockElement === this.canvas || this.isTouch || !!this.forceLock || (this.soft && this.softOn); }
+  get locked() { return document.pointerLockElement === this.canvas || this.isTouch || !!this.forceLock || (this.soft && this.softOn) || !!this.uiMode; }
+  // free the mouse cursor for an on-screen panel without pausing the game (desktop customizing)
+  setUI(on) {
+    if (this.isTouch || !!this.uiMode === on) return;
+    if (on) {
+      this.uiMode = true; this.m0 = this.m2 = false; document.body.classList.add('uimode');
+      if (this.soft) { this.softOn = false; document.body.classList.remove('softlock'); }
+      if (document.pointerLockElement) document.exitPointerLock();
+    } else {
+      this.uiMode = false; this.dragging = false; document.body.classList.remove('uimode');
+      this.requestLock();
+    }
+  }
+  // tutorial: pulse a touch button ('KeyE', 'KeyF', 'Mouse0', 'KeyC', ...) or none
+  highlight(k) {
+    if (!this.touchRoot || this._hl === k) return; this._hl = k;
+    for (const b of this.touchRoot.querySelectorAll('.tb')) b.classList.toggle('hl', !!k && b.dataset.k === k);
+  }
+  setTouchFlag(name, on) { if (this.touchRoot) this.touchRoot.dataset[name] = on ? '1' : '0'; }
   requestLock() {
     if (this.isTouch) return;
     if (this.soft) { this._setSoft(true); return; }
@@ -61,7 +83,7 @@ export class Input {
     const root = document.createElement('div'); root.id = 'touch'; document.body.appendChild(root);
     root.innerHTML = `<div class="tz-move"><div class="tz-base"><div class="tz-knob"></div></div></div><div class="tz-look"></div>
       <div class="tb tb-fire" data-k="Mouse0">●</div><div class="tb tb-jump" data-k="Space">⤒</div><div class="tb tb-use" data-k="KeyE">✋</div>
-      <div class="tb tb-taunt" data-k="KeyF">♪</div><div class="tb tb-alt" data-k="KeyG">✦</div><div class="tb tb-reload" data-k="KeyR">⟳</div><div class="tb tb-swap" data-k="KeyQ">⇄</div><div class="tb tb-menu" data-k="Escape">☰</div>`;
+      <div class="tb tb-taunt" data-k="KeyF">♪</div><div class="tb tb-alt" data-k="KeyG">✦</div><div class="tb tb-reload" data-k="KeyR">⟳</div><div class="tb tb-swap" data-k="KeyQ">⇄</div><div class="tb tb-menu" data-k="Escape">☰</div><div class="tb tb-dress" data-k="KeyC">👕</div>`;
     this.touchRoot = root;
     const base = root.querySelector('.tz-base'), knob = root.querySelector('.tz-knob'), mz = root.querySelector('.tz-move'), lz = root.querySelector('.tz-look');
     let mid = null, mcx = 0, mcy = 0; const lookT = new Map();

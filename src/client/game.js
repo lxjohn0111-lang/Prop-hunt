@@ -21,6 +21,7 @@ import { sfx, taunt as tauntSfx, playMusic, setIntensity, setListener, setMuted 
 import { Profile, addXP, saveProfile, xpForLevel, cosmetics, buy, owns, price } from './progress.js';
 import { sdk } from './sdk.js';
 import { esc } from './hud.js';
+import { Tutorial } from './tutorial.js';
 
 const WIDX = [null, ...WLIST];   // snapshot weapon index (1-based)
 const WORDER = WLIST;
@@ -33,7 +34,7 @@ const FEEL = {
   revolver: { bloom: 0.55, recover: 2.2, kick: 0.075, yawK: 0.01, shake: 0.16, spinAfter: 1, fovKick: 1.5 },
   wrench: { bloom: 0, recover: 3, kick: 0, yawK: 0, shake: 0.05, spinAfter: 99 },
 };
-const DRESS_CATS = [{ k: 'skin', label: 'SUIT', focus: { y: 1.0, d: 2.6, x: 0 } }, { k: 'hat', label: 'HAT', focus: { y: 1.62, d: 1.25, x: 0 } }, { k: 'gun', label: 'GUN PAINT', focus: { y: 1.28, d: 1.25, x: 0.12 } }];
+const DRESS_CATS = [{ k: 'skin', label: 'SUIT', icon: '👕', focus: { y: 1.0, d: 2.6, x: 0 } }, { k: 'hat', label: 'HAT', icon: '🎩', focus: { y: 1.62, d: 1.25, x: 0 } }, { k: 'gun', label: 'GUN PAINT', icon: '🎨', focus: { y: 1.28, d: 1.25, x: 0.12 } }];
 const TIPS = [
   'Props: the best hiding spot is next to a twin of yourself.',
   'Hunters: missing costs health. Hitting a prop heals you back.',
@@ -67,6 +68,9 @@ export class Game {
     this.gradeBase = { exposure: R.grade.exposure, sat: R.grade.sat, contrast: R.grade.contrast, outline: R.grade.outline, bloom: R.grade.bloom, vignette: R.grade.vignette, grain: R.grade.grain, shadowTint: R.grade.shadowTint.toArray(), hiTint: R.grade.hiTint.toArray() };
     this._onPushProp = (box, axis, v) => this._pushProp(box, axis, v);
     this.attract = false;
+    this.tut = new Tutorial(hud, input);
+    hud.onDress = (a, i) => this._dressUI(a, i);
+    this.flags = {};
     this.reset();
     if (net) this.setNet(net);
   }
@@ -108,7 +112,7 @@ export class Game {
     if (this.net) try { this.net.close(); } catch (e) { /* */ }
     this.net = null;
     this.hud.roundEnd(null); this.hud.vote(null); this.hud.blind(false); this.hud.lobby(false); this.hud.spectate(null); this.hud.tauntMenu(false); this.hud.scoreboard(false);
-    this._closeDress(true); this.hud.locker(null);
+    this._closeDress(true); this.hud.locker(null); this._flag('room', false); this.hud.tut(null); this.input.highlight(null);
     this.vm.visible = false; this.hl.visible = false;
   }
 
@@ -271,7 +275,8 @@ export class Game {
         if (p && fx) { fx.puff(p.x, p.y + 0.25, p.z, 4, '#f4efe4', { size: 0.28, life: 0.6, spread: 0.25 }); fx.sparks(p.x, p.y + 0.4, p.z, 8, '#9fffc8'); }
         if (ev.id === this.myId) {
           this.me.dis = ev.type; this.me.hp = ev.hp; this.me.mx = ev.max; this._setHull();
-          sfx('disguise'); if (this.phase !== 'load') H.toast(`You are now: <b>${esc(propName(ev.type))}</b>`, 'prop');
+          if (this.phase !== 'load') this.tut.event('disguise');
+          sfx('disguise'); if (this.phase !== 'load') H.toast(`🎭 <b>${esc(propName(ev.type))}</b>`, 'prop');
         } else if (p) sfx('disguise', p, 0.6);
         const e = this.ents.get(ev.id); if (e) e.dis = ev.type;
         break;
@@ -281,15 +286,15 @@ export class Game {
         const mine = ev.id === this.myId;
         tauntSfx(ev.ti, mine ? null : { x: ev.x, y: ev.y, z: ev.z }, ev.f ? 1.1 : 1);
         if (fx) for (let i = 0; i < 4; i++) setTimeout(() => this.fx && this.fx.note(ev.x, ev.y + 0.2, ev.z), i * 260);
-        if (mine) H.toast(`♪ ${esc(T.name)}${ev.f ? ' <small>(auto taunt!)</small>' : ''}`, 'prop');
+        if (mine) { H.toast(`♪ ${esc(T.name)}`, 'prop'); this.tut.event('taunt'); }
         break;
       }
-      case 'decoy': this._addDecoy(ev); if (ev.owner === this.myId) { H.toast('Decoy placed! It will taunt on its own.', 'prop'); sfx('decoy'); } break;
+      case 'decoy': this._addDecoy(ev); if (ev.owner === this.myId) { H.toast('✦ Decoy', 'prop'); sfx('decoy'); } break;
       case 'decoypop': {
         const d = this.decoys.get(ev.did); if (d) { d.removeFromParent(); this.decoys.delete(ev.did); }
         if (fx) { fx.confetti(ev.x, ev.y + 0.4, ev.z, 30); fx.puff(ev.x, ev.y + 0.3, ev.z, 8, '#ffffff'); }
         sfx('pop', ev, 1);
-        if (ev.by === this.myId) { H.center('IT WAS A DECOY!', '-6 health', 'bad', 1.6); sfx('penalty'); }
+        if (ev.by === this.myId) { H.center('DECOY!', '-6', 'bad', 1.4); sfx('penalty'); }
         break;
       }
       case 'shot': this._onShot(ev); break;
@@ -308,8 +313,8 @@ export class Game {
       case 'nade': this._addNade(ev); break;
       case 'boom': this._onBoom(ev); break;
       case 'lastprop': {
-        if (ev.id === this.myId) { H.center('LAST PROP STANDING', 'Survive! +' + SCORE.lastProp + ' points', 'prop', 3); sfx('sting'); }
-        else { H.center('ONE PROP LEFT', `Find <b>${esc(this.nameOf(ev.id))}</b>!`, this.me.team === TEAM.HUNTER ? 'hunter' : 'prop', 2.6); sfx('sting'); }
+        if (ev.id === this.myId) { H.center('LAST ONE!', '+' + SCORE.lastProp, 'prop', 2.4); sfx('sting'); }
+        else { H.center('ONE LEFT!', '', this.me.team === TEAM.HUNTER ? 'hunter' : 'prop', 2.2); sfx('sting'); }
         break;
       }
       case 'end': this._onEnd(ev); break;
@@ -321,9 +326,34 @@ export class Game {
     const o = this._propObject(d.type); o.position.set(d.x, d.y, d.z); o.rotation.y = d.yaw; this.wv.scene.add(o); this.decoys.set(d.did, o);
     if (this.fx) this.fx.puff(d.x, d.y + 0.25, d.z, 4, '#f4efe4', { size: 0.28, life: 0.6 });
   }
+  // hiding and a hunter is close: heartbeat + pulsing edges, faster the closer they get
+  _updateDanger(dt) {
+    const M = this.me, b = this.body; let k = 0;
+    if (!this.attract && this.net && M.alive && M.team === TEAM.PROP && this.phase === 'hunt') {
+      let n = 1e9;
+      for (const e of this.ents.values()) if (e.alive && e.team === TEAM.HUNTER && e.obj) n = Math.min(n, Math.hypot(e.obj.position.x - b.x, e.obj.position.z - b.z));
+      if (n < 6.5) k = Math.min(1, (6.5 - n) / 5);
+    }
+    if (k <= 0) { this.beatT = 0; return; }
+    this.beatT = (this.beatT || 0) - dt;
+    if (this.beatT <= 0) { this.beatT = 1.0 - k * 0.55; sfx('heart', null, 0.35 + k * 0.65); this.hud.beat(k); }
+  }
+  // a shot that just missed me while hiding
+  _nearMiss(ev) {
+    const M = this.me, b = this.body;
+    if (!M.alive || M.team !== TEAM.PROP || this.phase !== 'hunt' || !ev.h) return;
+    const cx = b.x, cy = b.y + 0.5, cz = b.z, o = ev.o;
+    for (const h of ev.h) {
+      const dx = h[0] - o[0], dy = h[1] - o[1], dz = h[2] - o[2], l2 = dx * dx + dy * dy + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((cx - o[0]) * dx + (cy - o[1]) * dy + (cz - o[2]) * dz) / l2));
+      const d = Math.hypot(o[0] + dx * t - cx, o[1] + dy * t - cy, o[2] + dz * t - cz);
+      if (d < 1.5) { sfx('whiz', { x: o[0] + dx * t, y: o[1] + dy * t, z: o[2] + dz * t }, 1); if (this.fx) this.fx.shake += 0.15; this.hud.beat(0.6); return; }
+    }
+  }
   _onShot(ev) {
     if (!this.fx) return;
     const mine = ev.id === this.myId;
+    if (!mine && ev.w !== 'wrench') this._nearMiss(ev);
     const e = this.ents.get(ev.id);
     const w = ev.w;
     if (!mine) {
@@ -365,6 +395,7 @@ export class Game {
     sfx(h.i === -1 ? 'quack' : r.bull ? 'bullseye' : 'ding', { x, y, z }, 0.9); this.hud.hitmarker(r.bull);
     this._dmgNum(x, y + 0.2, z, h.i === -1 ? 'DUCK! +3' : r.bull ? 'BULLSEYE +2' : '+1', r.bull ? 'hit big' : 'hit');
     if (L.score > this.rangeBest) this.rangeBest = L.score;
+    this.tut.event('range');
     return true;
   }
   _impact(x, y, z, kind, nx, ny, nz, w, mine, exact) {
@@ -415,19 +446,21 @@ export class Game {
       const t = this.now; this.killTimes = this.killTimes.filter((k) => t - k < 5); this.killTimes.push(t);
       const n = this.killTimes.length;
       const label = n >= 4 ? 'RAMPAGE!' : n === 3 ? 'TRIPLE FIND!' : n === 2 ? 'DOUBLE FIND!' : 'PROP FOUND!';
-      H.center(label, `${esc(victim ? victim.n : '')} was a <b>${esc(propName(ev.type || ''))}</b> · +${SCORE.kill}`, 'hunter', 1.8);
+      H.center(label, `+${SCORE.kill}`, 'hunter', 1.6);
+      this.tut.event('kill');
       if (n >= 2) sfx('sting');
       this.spinQ = this.now + 0.45;   // victory twirl
     }
     if (ev.id === this.myId) {
-      if (ev.how === 'curiosity') H.center('YOU DIED OF CURIOSITY', 'Shooting innocent objects hurts you!', 'bad', 3);
-      else H.center('YOU WERE FOUND!', killer ? `by <b>${esc(killer.n)}</b> · spectating until next round` : '', 'bad', 3);
+      if (ev.how === 'curiosity') H.center('TOO MANY MISSES', '', 'bad', 2.6);
+      else H.center('FOUND!', killer ? `${esc(killer.n)}` : '', 'bad', 2.6);
       sfx('lose', null, 0.5);
     }
   }
   _onPenalty(a) {
     const H = this.hud;
     if (this.now - this.penT > 0.22) { sfx('penalty', null, 0.6); this.penT = this.now; }
+    this.tut.event('penalty');
     H.dmgNumber(innerWidth / 2 + 18 + Math.random() * 20, innerHeight / 2 + 26, '-' + Math.round(a * 10) / 10, 'pen');
     H.damageFlash(0.15);
   }
@@ -478,29 +511,22 @@ export class Game {
     const H = this.hud, M = this.me;
     if (prev === 'end') H.roundEnd(null);
     if (prev === 'vote') { H.vote(null); this.voteOpts = null; this.myVote = null; }
-    if (ph === 'lobby') { H.help(this.input.isTouch ? '<b>Welcome to PROP PANIC!</b><br>Look at an object and tap ✋ to <b>become it</b>. ♪ taunts. The match starts soon — bots fill empty seats.' : '<b>Welcome to PROP PANIC!</b><br>Click any object to <b>become it</b>. <kbd>F</kbd> taunts. The match starts when the countdown hits zero — bots fill empty seats.', 8); }
     if (ph === 'load') {
       this.roundKills = 0;
       for (const d of this.decoys.values()) d.removeFromParent(); this.decoys.clear();
       if (this.fx) this.fx.clearDecals();
       const hunter = M.team === TEAM.HUNTER;
-      H.center(hunter ? "YOU'RE A HUNTER" : M.team === TEAM.PROP ? "YOU'RE A PROP" : 'SPECTATING', `${esc(this.mapName)} · Round ${this.round}`, hunter ? 'hunter' : 'prop', 3);
+      H.center(hunter ? '🔫 HUNTER' : M.team === TEAM.PROP ? '📦 PROP' : '👁', '', hunter ? 'hunter' : 'prop', 2.6);
       sfx('sting');
       Profile.stats.rounds++;
     }
     if (ph === 'hide') {
       H.hideHelp(); // a card from the previous round (other team) must not linger
-      if (M.team === TEAM.PROP) {
-        H.center('HIDE!', `Hunters are released in ${PHASE_TIME.hide} seconds`, 'prop', 2.4);
-        if (!Profile.tutorialDone.prop) { Profile.tutorialDone.prop = true; saveProfile(); H.help('<b>You are a PROP.</b> Look at an object and press <kbd>E</kbd> (or click) to become it. Blend in, then stay still!<br><kbd>R</kbd> lock rotation · <kbd>F</kbd> taunt for points · <kbd>G</kbd> decoy', 12); }
-      } else if (M.team === TEAM.HUNTER) {
-        if (this._inLocker()) H.center('READY ROOM', 'Gear up! Customize at the racks <kbd>C</kbd> · practise on the range', 'hunter', 2.6);
-        if (!Profile.tutorialDone.hunter) { Profile.tutorialDone.hunter = true; saveProfile(); H.help('<b>You are a HUNTER.</b> Wait in the Ready Room while the props hide: try on suits, hats and gun paints (<kbd>C</kbd>) and warm up on the range.<br>Then find props that look out of place and shoot them. Missing costs health — hits heal you.<br><kbd>1</kbd>-<kbd>4</kbd> weapons · <kbd>R</kbd> reload · <kbd>F</kbd> spin · <kbd>V</kbd> inspect · <kbd>G</kbd> bug bomb', 14); }
-      }
+      if (M.team === TEAM.PROP) H.center('HIDE!', '', 'prop', 1.8);
     }
     if (ph === 'hunt') {
       this.huntStart = this.now; this.nextSurviveToast = this.now + SCORE.aliveTickEvery;
-      if (M.team === TEAM.HUNTER) H.center('GO GO GO!', 'Find the props!', 'hunter', 2); else H.center('THE HUNT IS ON', 'Stay still... or taunt for points', 'prop', 2);
+      if (M.team === TEAM.HUNTER) H.center('GO GO GO!', '', 'hunter', 1.8); else H.center('THEY\'RE COMING', '', 'prop', 1.8);
       sfx('siren', null, 0.8);
     }
     if (ph === 'vote') this._maybeMidgameAd();
@@ -708,7 +734,7 @@ export class Game {
     const ready = (this.phase === 'hide' || this.phase === 'load') && this._inLocker();
     let sw = null;
     WORDER.forEach((w, i) => { if (inp.hit('Digit' + (i + 1))) sw = w; });
-    if (inp.hit('KeyQ')) sw = this.lastWeapon;
+    if (inp.hit('KeyQ')) sw = this.input.isTouch ? WORDER[(WORDER.indexOf(this.weapon) + 1) % WORDER.length] : this.lastWeapon; // touch ⇄ cycles all guns
     if (inp.wheel) sw = WORDER[(WORDER.indexOf(this.weapon) + (inp.wheel > 0 ? 1 : WORDER.length - 1)) % WORDER.length];
     if (sw && sw !== this.weapon) {
       this.lastWeapon = this.weapon; this.weapon = sw; this.weaponSwitchT = this.now; this.net.send({ t: 'weapon', w: sw });
@@ -717,7 +743,7 @@ export class Game {
     // the ready room: walk up to a rack (or press C anywhere) to try on gear
     if (ready) {
       const st = this.locker.stationAt(this.body.x, this.body.z);
-      this.hud.prompt(st ? `<kbd>E</kbd> ${esc(st.label)} · <b>customize</b>` : null);
+      this.hud.prompt(st && !this.tut.showing ? `${this.input.isTouch ? '👕' : '<kbd>E</kbd> 👕'}` : null);
       if ((st && inp.hit('KeyE')) || inp.hit('KeyC')) { this._openDress(st ? st.k : 'skin'); return; }
     }
     if (!live) return;
@@ -831,10 +857,12 @@ export class Game {
     const face = Math.atan2(-(cx - b.x), -(cz - b.z));
     this.dress = { cat: c, idx: { skin: Profile.skin, hat: Profile.hat, gun: Profile.gun }, face, orbit: 0.35, t: 0, camD: null };
     this.ads = 0; this.hud.prompt(null); sfx('equip');
+    this.input.setUI(true); this._flag('dress', true); this.tut.event('dress');
   }
   _closeDress(silent) {
     if (!this.dress) return;
     this.dress = null; this.hud.dressing(null);
+    this.input.setUI(false); this._flag('dress', false);
     if (!silent) sfx('ui');
   }
   _dressItems(k) {
@@ -847,32 +875,43 @@ export class Game {
     const D = this.dress, inp = this.input;
     D.t += dt;
     if ((this.phase !== 'hide' && this.phase !== 'load') || !this._inLocker() || !this.me.alive) { this._closeDress(true); return; }
-    const cat = DRESS_CATS[D.cat], k = cat.k, n = k === 'skin' ? SKINS.length : k === 'hat' ? HATS.length : FINISHES.length;
+    const k = DRESS_CATS[D.cat].k;
     if (ctl) {
       const lk = this.lookD || { x: 0 };
       D.orbit = clamp(D.orbit - lk.x * 0.004, -2.4, 2.4);
-      let step = 0;
-      if (inp.hit('KeyA') || inp.hit('ArrowLeft')) step = -1;
-      if (inp.hit('KeyD') || inp.hit('ArrowRight')) step = 1;
-      if (inp.wheel) step = inp.wheel > 0 ? 1 : -1;
-      if (step) { D.idx[k] = (D.idx[k] + step + n) % n; sfx('ui', null, 0.7); if (this.meHunter) this.meHunter.emote(k === 'gun' ? 1 : k === 'skin' ? 2 : 3); }
-      if (inp.hit('KeyW') || inp.hit('ArrowUp')) { D.cat = (D.cat + 2) % 3; D.camD = null; sfx('ui'); }
-      if (inp.hit('KeyS') || inp.hit('ArrowDown') || inp.hit('Tab')) { D.cat = (D.cat + 1) % 3; D.camD = null; sfx('ui'); }
-      if (inp.hit('Space') || inp.hit('Enter') || inp.m0hit) {
-        const i = D.idx[k];
-        if (Profile[k] === i) sfx('ui');
-        else if (buy(k, i)) {
-          sfx('coin'); sfx('equip');
-          this.hud.toast(`Equipped <b>${esc(this._dressItems(k)[i].name)}</b>`, 'xp');
-          this.setCosmetics();
-          if (this.fx) { const b = this.body; this.fx.confetti(b.x, b.y + 1.6, b.z, 26); }
-          if (this.meHunter) this.meHunter.emote(2);
-        } else { sfx('penalty'); this.hud.toast(`Not enough coins · play rounds to earn more`, 'bad'); }
-      }
+      if (inp.hit('KeyA') || inp.hit('ArrowLeft')) this._dressUI('prev');
+      if (inp.hit('KeyD') || inp.hit('ArrowRight')) this._dressUI('next');
+      if (inp.wheel) this._dressUI(inp.wheel > 0 ? 'next' : 'prev');
+      if (inp.hit('KeyW') || inp.hit('ArrowUp')) this._dressUI('cat', (D.cat + 2) % 3);
+      if (inp.hit('KeyS') || inp.hit('ArrowDown') || inp.hit('Tab')) this._dressUI('cat', (D.cat + 1) % 3);
+      if (inp.hit('Space') || inp.hit('Enter')) this._dressUI('buy');
       if (inp.hit('KeyC') || inp.hit('KeyE') || inp.hit('Escape')) { this._closeDress(); return; }
     }
-    this.hud.dressing({ cats: DRESS_CATS, cat: D.cat, items: this._dressItems(k), idx: D.idx[k], coins: Profile.coins });
+    if (this.dress) this.hud.dressing({ cats: DRESS_CATS, cat: D.cat, items: this._dressItems(k), idx: D.idx[k], coins: Profile.coins });
   }
+  // one entry point for keys, clicks and taps on the customize panel
+  _dressUI(a, i) {
+    const D = this.dress; if (!D) return;
+    const k = DRESS_CATS[D.cat].k, n = k === 'skin' ? SKINS.length : k === 'hat' ? HATS.length : FINISHES.length;
+    const pick = (j) => { if (j === D.idx[k]) return; D.idx[k] = j; sfx('ui', null, 0.7); if (this.meHunter) this.meHunter.emote(k === 'gun' ? 1 : k === 'skin' ? 2 : 3); };
+    if (a === 'close') { this._closeDress(); return; }
+    if (a === 'cat') { if (i !== D.cat) { D.cat = i; D.camD = null; sfx('ui'); } return; }
+    if (a === 'prev') return pick((D.idx[k] + n - 1) % n);
+    if (a === 'next') return pick((D.idx[k] + 1) % n);
+    if (a === 'item' && i !== D.idx[k]) return pick(i);
+    if (a === 'item' || a === 'buy') {
+      const j = D.idx[k];
+      if (Profile[k] === j) { sfx('ui'); return; }
+      if (buy(k, j)) {
+        sfx('coin'); sfx('equip');
+        this.hud.toast(`✔ <b>${esc(this._dressItems(k)[j].name)}</b>`, 'xp');
+        this.setCosmetics();
+        if (this.fx) { const b = this.body; this.fx.confetti(b.x, b.y + 1.6, b.z, 26); }
+        if (this.meHunter) this.meHunter.emote(2);
+      } else { sfx('penalty'); this.hud.toast('🪙 ✖', 'bad'); }
+    }
+  }
+  _flag(name, on) { if (this.flags[name] === on) return; this.flags[name] = on; this.input.setTouchFlag(name, on); }
   // the local hunter's own third-person body: shown in the ready-room mirror and while customizing
   _updateMeHunter(dt) {
     const M = this.me, show = M.alive && M.team === TEAM.HUNTER && this._inLocker();
@@ -933,26 +972,26 @@ export class Game {
     this.target = target;
     this._setHighlight(target && target.type !== M.dis ? target : null);
     const canAct = this.phase === 'lobby' || this.phase === 'hide' || this.phase === 'hunt';
-    if (target && canAct) H.prompt(target.type === M.dis ? `You're already a <b>${esc(propName(target.type))}</b>` : `${this.input.isTouch ? '✋' : '<kbd>E</kbd>'} Become <b>${esc(propName(target.type))}</b>`);
+    if (target && canAct && !this.tut.showing) H.prompt(target.type === M.dis ? `✔ <b>${esc(propName(target.type))}</b>` : `${this.input.isTouch ? '✋' : '<kbd>E</kbd>'} <b>${esc(propName(target.type))}</b>`);
     else H.prompt(null);
     if (!ctl) return;
     if (target && canAct && target.type !== M.dis && (inp.hit('KeyE') || inp.m0hit)) {
       this.net.send({ t: 'disguise', id: target.id });
       // copy the twin's exact rotation and hold it: the easiest way to blend in
-      this.propYaw = target.yaw; if (!this.lock) { this.lock = true; this.net.send({ t: 'lock', v: true }); H.toast('Rotation matched &amp; locked · <kbd>R</kbd> to unlock', 'prop'); }
+      this.propYaw = target.yaw; if (!this.lock) { this.lock = true; this.net.send({ t: 'lock', v: true }); /* matched silently */ }
     }
     // taunts
     const tOpen = inp.down('KeyT');
     if (tOpen !== this.tauntOpen) { this.tauntOpen = tOpen; H.tauntMenu(tOpen); }
     if (tOpen) for (let i = 0; i < 9; i++) if (inp.hit('Digit' + (i + 1))) { this.sendTaunt(i); this.tauntOpen = false; H.tauntMenu(false); }
     if (inp.hit('KeyF')) this.sendTaunt(-1);
-    if (inp.hit('KeyG') && (this.phase === 'hide' || this.phase === 'hunt')) { if (M.dc > 0) { this.net.send({ t: 'decoy' }); M.dc--; } else { H.toast('No decoys left this round', 'bad'); sfx('penalty', null, 0.5); } }
-    if (inp.hit('KeyR')) { this.lock = !this.lock; this.net.send({ t: 'lock', v: this.lock }); H.toast(this.lock ? '⟲ Rotation locked' : '⟳ Rotation follows camera', 'prop'); sfx('ui'); }
+    if (inp.hit('KeyG') && (this.phase === 'hide' || this.phase === 'hunt')) { if (M.dc > 0) { this.net.send({ t: 'decoy' }); M.dc--; } else { H.toast('✦ 0', 'bad'); sfx('penalty', null, 0.5); } }
+    if (inp.hit('KeyR')) { this.lock = !this.lock; this.net.send({ t: 'lock', v: this.lock }); H.toast(this.lock ? '⟲ 🔒' : '⟳', 'prop'); sfx('ui'); }
   }
   sendTaunt(i) {
     const M = this.me;
     if (!M.alive || M.team !== TEAM.PROP || !this.net) return;
-    if (M.tc > 0.05) { this.hud.toast(`Taunt ready in ${M.tc.toFixed(1)}s`, 'bad'); return; }
+    if (M.tc > 0.05) { this.hud.toast(`♪ ${M.tc.toFixed(1)}s`, 'bad'); return; }
     this.net.send({ t: 'taunt', k: i }); M.tc = 3;
   }
   _setHighlight(wp) {
@@ -1022,7 +1061,8 @@ export class Game {
         const d = hit ? Math.max(0.5, hit.t - 0.25) : f.d;
         D.camD = D.camD === null ? d : D.camD + (d - D.camD) * Math.min(1, dt * 6);
         cam.position.set(tx + dx * D.camD, ty + dy * D.camD, tz + dz * D.camD);
-        cam.lookAt(tx, ty, tz);
+        const off = D.camD * (this.input.isTouch ? 0.42 : 0.3);  // the panel sits on the right
+        cam.lookAt(tx + dz * off, ty, tz - dx * off);
         fov = 50;
       }
     } else if (M.alive && M.team === TEAM.PROP) {
@@ -1088,7 +1128,7 @@ export class Game {
     setIntensity(ph === 'hunt' ? (this.tl < 30 ? 1 : 0.35) : 0);
     // survival toasts keep props engaged while they sit still
     if (ph === 'hunt' && M.alive && M.team === TEAM.PROP && this.now >= this.nextSurviveToast && this.huntStart) {
-      this.nextSurviveToast += SCORE.aliveTickEvery; H.toast(`+${SCORE.aliveTick} still hidden`, 'prop'); sfx('coin', null, 0.4);
+      this.nextSurviveToast += SCORE.aliveTickEvery; H.toast(`🤫 +${SCORE.aliveTick}`, 'prop'); sfx('coin', null, 0.4);
     }
     // crosshair
     const mode = !M.alive || M.team === TEAM.SPEC || ph === 'end' || ph === 'vote' || this._frozen() ? 'none' : M.team === TEAM.PROP ? (this.target && this.target.type !== M.dis ? 'target' : 'prop') : '';
@@ -1098,6 +1138,7 @@ export class Game {
     H.scoreboard(this.input.down('Tab') && !this.attract, [...this.roster.values()].map((r) => { const e = this.ents.get(r.id); return { ...r, alive: e ? e.alive : r.alive, team: e ? e.team : r.team }; }), this.myId, this.mapName || '');
     H.spectate(!this.attract && (!M.alive || M.team === TEAM.SPEC) && this.specId && this.now - this.deathT > 2.2 ? this.nameOf(this.specId) : null);
     if ((M.team !== TEAM.PROP && !inL) || !M.alive || this.dress) { H.prompt(null); }
+    this._flag('room', inL && !this.dress && !this.attract);
     if ((M.team !== TEAM.PROP || !M.alive) && this.tauntOpen) { this.tauntOpen = false; H.tauntMenu(false); }
     this._updateTags();
     H.update(dt);
@@ -1119,7 +1160,7 @@ export class Game {
       const h = e.team === TEAM.HUNTER ? 2.0 : ((e.dis && getPropInfo(e.dis).size[1]) || 0.5) + 0.35;
       _proj.set(p.x, p.y + h, p.z);
       const dist = cam.position.distanceTo(_proj);
-      if (dist > (e.team === M.team || meSpec ? 40 : 22)) continue;
+      if (dist > (ph === 'lobby' ? 9 : e.team === M.team || meSpec ? 14 : 20)) continue;   // fewer labels on screen
       const needLos = !(e.team === M.team || meSpec || ph === 'lobby');
       if (needLos && !this.world.los(cam.position.x, cam.position.y, cam.position.z, _proj.x, _proj.y, _proj.z)) continue;
       _proj.project(cam);
@@ -1167,6 +1208,8 @@ export class Game {
     this._updateCamera(dt);
     if (this.locker) this.locker.update(dt, this.phase, this.tl, this.camera);
     if (!this.attract) this._updateHUD(dt); else this.hud.update(dt);
+    this.tut.update(this, dt);
+    this._updateDanger(dt);
     if (!this.attract) this._sendState(dt);
     // decoys gently bob so they read as "alive" (only very slightly)
     // lightning for stormy maps

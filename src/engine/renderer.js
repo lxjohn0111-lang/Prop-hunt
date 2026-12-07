@@ -15,6 +15,7 @@ uniform sampler2D tBloom;
 uniform vec2 uRes;
 uniform float uNear, uFar;
 uniform float uOutline;
+uniform float uThick;
 uniform float uBloom;
 uniform float uExposure;
 uniform float uSat;
@@ -38,20 +39,26 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.545
 void main() {
   vec2 px = 1.0 / uRes;
   vec3 col = texture2D(tColor, vUv).rgb;
-  // ---- ink outlines (depth discontinuities + creases)
+  // ---- ink outlines (depth discontinuities + creases), drawn thick like a hand-inked indie game
   float edge = 0.0;
   if (uOutline > 0.0) {
+    vec2 o = px * uThick, od = o * 0.7071;
     float dc = linDepth(texture2D(tDepth, vUv).r);
-    float dl = linDepth(texture2D(tDepth, vUv - vec2(px.x, 0.0)).r);
-    float dr = linDepth(texture2D(tDepth, vUv + vec2(px.x, 0.0)).r);
-    float du = linDepth(texture2D(tDepth, vUv + vec2(0.0, px.y)).r);
-    float dd = linDepth(texture2D(tDepth, vUv - vec2(0.0, px.y)).r);
-    float dmin = min(dc, min(min(dl, dr), min(du, dd)));
-    float diff = max(max(dl, dr), max(du, dd)) - dmin;
-    float sil = smoothstep(0.035, 0.09, diff / max(dmin, 0.001));
-    float lap = abs(dl + dr + du + dd - 4.0 * dc) / max(dc, 0.001);
-    float crease = smoothstep(0.012, 0.03, lap) * 0.55;
-    float fade = 1.0 - smoothstep(18.0, 60.0, dmin);
+    float d1 = linDepth(texture2D(tDepth, vUv + vec2(o.x, 0.0)).r);
+    float d2 = linDepth(texture2D(tDepth, vUv - vec2(o.x, 0.0)).r);
+    float d3 = linDepth(texture2D(tDepth, vUv + vec2(0.0, o.y)).r);
+    float d4 = linDepth(texture2D(tDepth, vUv - vec2(0.0, o.y)).r);
+    float d5 = linDepth(texture2D(tDepth, vUv + od).r);
+    float d6 = linDepth(texture2D(tDepth, vUv - od).r);
+    float d7 = linDepth(texture2D(tDepth, vUv + vec2(od.x, -od.y)).r);
+    float d8 = linDepth(texture2D(tDepth, vUv + vec2(-od.x, od.y)).r);
+    float dmin = min(dc, min(min(min(d1, d2), min(d3, d4)), min(min(d5, d6), min(d7, d8))));
+    float dmax = max(dc, max(max(max(d1, d2), max(d3, d4)), max(max(d5, d6), max(d7, d8))));
+    float sil = smoothstep(0.028, 0.075, (dmax - dmin) / max(dmin, 0.001));
+    // creases: 1/z is linear across a flat surface on screen, so its second difference only fires at folds
+    float lap = abs(dc / d1 + dc / d2 - 2.0) + abs(dc / d3 + dc / d4 - 2.0) + 0.5 * (abs(dc / d5 + dc / d6 - 2.0) + abs(dc / d7 + dc / d8 - 2.0));
+    float crease = smoothstep(0.035, 0.09, lap) * 0.7;
+    float fade = 1.0 - smoothstep(22.0, 90.0, dmin) * 0.7;
     edge = max(sil, crease) * fade * uOutline;
   }
   // ---- bloom
@@ -59,7 +66,7 @@ void main() {
   // ---- tonemap + grade
   col *= uExposure;
   col = aces(col);
-  col = mix(col, col * vec3(0.16, 0.14, 0.17), edge * 0.82);
+  col = mix(col, col * vec3(0.10, 0.08, 0.12) + vec3(0.012, 0.01, 0.016), edge * 0.92);
   float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = mix(vec3(l), col, uSat * (1.0 - uDesat));
   col = mix(col, col * uShadowTint, (1.0 - smoothstep(0.0, 0.45, l)) * 0.6);
@@ -97,7 +104,7 @@ void main() { gl_FragColor = vec4(texture2D(tA, vUv).rgb + texture2D(tB, vUv).rg
 `;
 
 export const QUALITY = {
-  low: { pr: 0.75, post: false, shadows: false, shadow: 512, msaa: 0, bloom: false, lights: 3 },
+  low: { pr: 0.75, post: true, shadows: false, shadow: 512, msaa: 0, bloom: false, lights: 3 },
   medium: { pr: 1.0, post: true, shadows: true, shadow: 1024, msaa: 2, bloom: false, lights: 8 },
   high: { pr: 1.5, post: true, shadows: true, shadow: 2048, msaa: 4, bloom: true, lights: 12 },
 };
@@ -117,7 +124,7 @@ export class Renderer {
     this.fsMesh.frustumCulled = false;
     this.fsScene = new THREE.Scene(); this.fsScene.add(this.fsMesh);
     this.grade = {
-      exposure: 1.0, sat: 1.12, contrast: 1.06, outline: 1.0, bloom: 0.55, vignette: 0.55, grain: 0.035,
+      exposure: 1.0, sat: 1.18, contrast: 1.08, outline: 1.0, bloom: 0.55, vignette: 0.55, grain: 0.035,
       shadowTint: new THREE.Color(0.92, 0.96, 1.06), hiTint: new THREE.Color(1.06, 1.0, 0.92),
       flash: 0, flashCol: new THREE.Color(1, 1, 1), blind: 0, desat: 0,
     };
@@ -125,7 +132,7 @@ export class Renderer {
       vertexShader: FS_VERT, fragmentShader: COMPOSITE_FRAG, depthTest: false, depthWrite: false,
       uniforms: {
         tColor: { value: null }, tDepth: { value: null }, tBloom: { value: null }, uRes: { value: new THREE.Vector2() },
-        uNear: { value: 0.05 }, uFar: { value: 300 }, uOutline: { value: 1 }, uBloom: { value: 0.5 }, uExposure: { value: 1 },
+        uNear: { value: 0.05 }, uFar: { value: 300 }, uOutline: { value: 1 }, uThick: { value: 2 }, uBloom: { value: 0.5 }, uExposure: { value: 1 },
         uSat: { value: 1.1 }, uContrast: { value: 1.05 }, uShadowTint: { value: this.grade.shadowTint }, uHiTint: { value: this.grade.hiTint },
         uVignette: { value: 0.5 }, uGrain: { value: 0.03 }, uTime: { value: 0 }, uFlash: { value: 0 }, uFlashCol: { value: this.grade.flashCol }, uBlind: { value: 0 }, uDesat: { value: 0 },
       },
@@ -141,7 +148,9 @@ export class Renderer {
 
   setQuality(name) {
     this.qname = QUALITY[name] ? name : 'medium';
-    this.q = QUALITY[this.qname];
+    this.q = { ...QUALITY[this.qname] };
+    const ex = this.r.extensions;
+    if (this.q.post && !(ex.has('EXT_color_buffer_half_float') || ex.has('EXT_color_buffer_float'))) this.q.post = false;
     this.r.shadowMap.enabled = this.q.shadows;
     this.r.toneMapping = this.q.post ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
     this.r.toneMappingExposure = 1.0;
@@ -178,6 +187,7 @@ export class Renderer {
       this.targets.b3b = new THREE.WebGLRenderTarget(W >> 3, H >> 3, opts);
     }
     this.composite.uniforms.uRes.value.set(W, H);
+    this.composite.uniforms.uThick.value = Math.max(1.3, Math.min(3.6, H / 720 * 2.3)); // ~2.3px ink at 720p, scales with resolution
   }
   _fs(mat, target) { this.fsMesh.material = mat; this.r.setRenderTarget(target); this.r.render(this.fsScene, this.fsCam); }
   _blur(src, tmp, w, h) {

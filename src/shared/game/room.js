@@ -143,7 +143,7 @@ export class GameRoom {
     all.sort((a, b) => (a.hunterRounds - b.hunterRounds) || (a.bot - b.bot) * (this.round % 2 ? 1 : -1) || (a._r - b._r));
     all.forEach((p, i) => {
       p.team = i < nh ? TEAM.HUNTER : TEAM.PROP; p.spectator = false; p.roundScore = 0; p.decoys = DECOYS_PER_ROUND; p.nades = GRENADE.count;
-      p.inLocker = false;
+      p.inLocker = false; p.roundKills = 0; p.lastKillT = 0;
       if (p.team === TEAM.HUNTER) { p.hunterRounds++; if (this.map.locker) this._spawnLocker(p); else this._spawnHunter(p); } else this._spawnProp(p);
       if (p.brain) p.brain.reset();
     });
@@ -369,7 +369,7 @@ export class GameRoom {
   _kill(victim, by, how) {
     victim.alive = false; victim.hp = 0; victim.deaths++;
     if (by && by !== victim) {
-      by.kills++; this._score(by, SCORE.kill);
+      by.kills++; by.roundKills = (by.roundKills || 0) + 1; by.lastKillT = this.time; this._score(by, SCORE.kill);
       if (by.team === TEAM.HUNTER) by.hp = Math.min(HUNTER_HP, by.hp + KILL_HEAL);
     }
     const fb = !this.firstBlood && by && victim.team === TEAM.PROP; if (fb) this.firstBlood = true;
@@ -498,7 +498,7 @@ export class GameRoom {
     } else if (this.phase === 'load') {
       if (this.phaseT <= 0) { this._setPhase('hide', PHASE_TIME.hide); }
     } else if (this.phase === 'hide') {
-      if (this.phaseT <= 0) { this._releaseHunters(); this._setPhase('hunt', PHASE_TIME.hunt); for (const p of this.players.values()) { p.lastTaunt = this.time; } }
+      if (this.phaseT <= 0) { this._releaseHunters(); this._setPhase('hunt', PHASE_TIME.hunt); this.huntT0 = this.time; for (const p of this.players.values()) { p.lastTaunt = this.time; } }
     } else if (this.phase === 'hunt') {
       if (this.phaseT <= 0) this._endRound(TEAM.PROP);
     } else if (this.phase === 'end') {
