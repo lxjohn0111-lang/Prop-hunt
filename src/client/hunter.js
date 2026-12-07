@@ -20,6 +20,7 @@ export const SKINS = [
 export const HATS = ['Cap', 'Hard Hat', 'Beanie', 'Cowboy', 'Crown', 'Cone', 'Propeller', 'Chef', 'Top Hat', 'Viking'];
 const PI = Math.PI;
 const SKIN = '#e2b08c';
+const UA = 0.265, FA = 0.225;   // upper arm / forearm lengths
 const REFL = { m: 'paint', c: '#dfe7ea', e: 0.18 };
 
 // ------------------------------------------------------------------ hands (shared with the view model)
@@ -46,113 +47,111 @@ export function handGeo(glove, side, cuff) {
 }
 
 // ------------------------------------------------------------------ body parts
+// Chunky toy proportions: smooth vinyl-like suit, a big head with an open face and googly eyes, and a ball at
+// every joint (shoulders, elbows, hips, knees) so limbs stay attached however the IK bends them.
+export const HEAD = { y: 0.18, r: 0.154 };
+export const EYE = { x: 0.058, y: 0.2, z: -0.134, r: 0.056, ry: 0.32, rx: -0.12 };
 function parts(skin, hat) {
   const S = SKINS[skin % SKINS.length], H = hat % HATS.length;
-  const suit = { m: 'fabric', c: S.suit }, acc = { m: 'fabric', c: S.acc }, glove = { m: 'rubber', c: S.glove }, leather = { m: 'leather', c: '#3b2a1e' };
+  const suit = { m: 'fabric', l: 'noise', c: S.suit, str: 0.07, r: 0.66 }, acc = { m: 'fabric', l: 'noise', c: S.acc, str: 0.07, r: 0.6 }, leather = { m: 'leather', c: '#3b2a1e', str: 0.2 };
   const k = `${skin % SKINS.length}`;
-  const pelvis = built('hp_' + k, (b) => {
-    b.box(0.35, 0.2, 0.215, { y: 0.0, ...suit, bevel: 0.06 });
-    b.box(0.22, 0.09, 0.19, { y: -0.09, ...suit, bevel: 0.04 });
-    b.box(0.37, 0.06, 0.235, { y: 0.065, ...leather, bevel: 0.02 });                                     // belt
-    b.box(0.07, 0.05, 0.02, { y: 0.065, z: -0.12, m: 'brass', c: '#d8a840', bevel: 0.008 });
-    b.box(0.04, 0.026, 0.024, { y: 0.065, z: -0.122, m: 'metal', c: '#3a2a1e', bevel: 0.004 });
-    for (const [x, z] of [[-0.13, -0.09], [0.13, -0.09], [-0.08, 0.11], [0.08, 0.11]]) b.box(0.075, 0.085, 0.055, { x, y: 0.03, z, m: 'leather', c: '#4a3524', bevel: 0.015 });
-    b.box(0.04, 0.085, 0.03, { x: -0.2, y: 0.0, z: -0.02, m: 'plastic', c: '#2a2d31', bevel: 0.008 });   // radio
-    b.cyl(0.004, 0.004, 0.09, { x: -0.21, y: 0.09, z: -0.025, m: 'rubber', c: '#1a1a1a' });
-    b.cyl(0.024, 0.024, 0.09, { x: 0.2, y: 0.0, z: 0.0, m: 'paint', c: '#4caf50' });                       // spare bug spray
-    b.cyl(0.025, 0.025, 0.02, { x: 0.2, y: 0.02, z: 0.0, m: 'paint', c: '#fff', tex: 'hazard_stripe', texFaces: 'side' });
+  const pelvis = built('hp2_' + k, (b) => {
+    b.lathe([[0.0, -0.14], [0.1, -0.135], [0.155, -0.1], [0.178, -0.03], [0.18, 0.05], [0.172, 0.13]], { ...suit, sz: 0.74, seg: 28 });
+    b.cyl(0.186, 0.184, 0.06, { y: 0.07, ...leather, sz: 0.75, seg: 28 });                                // belt
+    b.box(0.075, 0.055, 0.02, { y: 0.07, z: -0.137, m: 'brass', c: '#e0b040', bevel: 0.01 });
+    b.box(0.04, 0.028, 0.012, { y: 0.07, z: -0.146, m: 'metal', c: '#3a2a1e', bevel: 0.004 });
+    for (const [x, z, ry] of [[-0.13, -0.095, 0.55], [0.13, -0.095, -0.55], [-0.1, 0.112, -0.5], [0.1, 0.112, 0.5]]) b.box(0.075, 0.085, 0.05, { x, y: 0.03, z, ry, m: 'leather', c: '#5a3f28', bevel: 0.018, str: 0.2 });
+    b.box(0.045, 0.09, 0.035, { x: -0.19, y: 0.0, z: -0.01, m: 'plastic', c: '#2a2d31', bevel: 0.01 });  // radio
+    b.cyl(0.005, 0.005, 0.1, { x: -0.2, y: 0.09, z: -0.02, m: 'rubber', c: '#1a1a1a' });
+    b.sphere(0.012, { x: -0.2, y: 0.145, z: -0.02, m: 'gloss', c: '#e03a3a' });
+    b.cyl(0.028, 0.028, 0.1, { x: 0.192, y: 0.0, z: 0.0, m: 'gloss', c: '#4caf50' });                   // spare bug spray
+    b.cyl(0.029, 0.029, 0.024, { x: 0.192, y: 0.015, z: 0.0, m: 'paint', c: '#fff', tex: 'hazard_stripe', texFaces: 'side' });
+    b.cyl(0.012, 0.012, 0.02, { x: 0.192, y: 0.06, z: 0.0, m: 'gloss', c: '#f2f2f2' });
   });
-  const chest = built('hc_' + k, (b) => {
-    b.box(0.37, 0.3, 0.225, { y: 0.29, ...suit, bevel: 0.08 });                                         // chest
-    b.box(0.33, 0.2, 0.2, { y: 0.11, ...suit, bevel: 0.06 });                                           // waist
-    b.box(0.2, 0.06, 0.18, { y: 0.45, ...acc, bevel: 0.025 });                                           // collar yoke
-    b.cyl(0.07, 0.078, 0.06, { y: 0.47, ...acc });
-    for (const s of [-1, 1]) b.box(0.13, 0.05, 0.21, { x: s * 0.12, y: 0.425, ...acc, bevel: 0.02 });    // shoulder yokes
-    b.box(0.375, 0.035, 0.232, { y: 0.17, ...REFL, bevel: 0.012 });                                      // reflective band
-    b.box(0.012, 0.36, 0.006, { y: 0.24, z: -0.114, m: 'metal', c: '#3a3f45', bevel: 0.002 });           // zipper
-    b.box(0.014, 0.022, 0.006, { y: 0.41, z: -0.12, m: 'chrome', c: '#d0d4d8' });
-    for (const s of [-1, 1]) {                                                                          // chest pockets
-      b.box(0.1, 0.1, 0.014, { x: s * 0.09, y: 0.3, z: -0.112, ...suit, bevel: 0.006, c: S.suit });
-      b.box(0.106, 0.032, 0.02, { x: s * 0.09, y: 0.345, z: -0.114, ...acc, bevel: 0.006 });
-      b.cyl(0.006, 0.006, 0.006, { rx: PI / 2, x: s * 0.09, y: 0.34, z: -0.126, m: 'brass', c: '#d8a840' });
-    }
-    b.box(0.1, 0.032, 0.004, { x: 0.09, y: 0.39, z: -0.115, m: 'paint', c: '#ffffff', tex: 'logo_panic' }); // name patch
-    // harness + sprayer tank on the back
-    for (const s of [-1, 1]) { b.box(0.036, 0.4, 0.008, { x: s * 0.11, y: 0.25, z: -0.116, ...leather, bevel: 0.003 }); b.box(0.036, 0.4, 0.008, { x: s * 0.11, y: 0.25, z: 0.116, ...leather, bevel: 0.003 }); }
-    b.box(0.26, 0.032, 0.01, { y: 0.24, z: -0.12, ...leather, bevel: 0.003 });
-    b.box(0.04, 0.04, 0.014, { y: 0.24, z: -0.124, m: 'chrome', c: '#cfd3d6', bevel: 0.005 });
-    b.cyl(0.105, 0.105, 0.38, { y: 0.25, z: 0.215, m: 'paint', c: '#d8dde2' });
-    b.sphere(0.105, { y: 0.44, z: 0.215, sy: 0.55, t0: 0, tl: PI / 2, m: 'paint', c: '#d8dde2' });
-    b.sphere(0.105, { y: 0.06, z: 0.215, sy: 0.4, t0: PI / 2, tl: PI / 2, m: 'paint', c: '#d8dde2' });
-    b.cyl(0.107, 0.107, 0.05, { y: 0.27, z: 0.215, m: 'paint', c: '#fff', tex: 'hazard_stripe', texFaces: 'side' });
-    for (const y of [0.12, 0.4]) b.cyl(0.108, 0.108, 0.016, { y, z: 0.215, ...leather });
-    b.cyl(0.025, 0.025, 0.05, { y: 0.49, z: 0.215, m: 'metal', c: '#3a3f45' });                           // valve
-    b.torus(0.03, 0.006, { y: 0.52, z: 0.215, rx: PI / 2, m: 'paint', c: '#d0302a' });
-    b.cyl(0.024, 0.024, 0.014, { rx: PI / 2, x: 0.06, y: 0.36, z: 0.31, m: 'metal', c: '#3a3f45' });     // gauge
-    b.cyl(0.019, 0.019, 0.004, { rx: PI / 2, x: 0.06, y: 0.36, z: 0.318, m: 'paint', c: '#f4f1e8' });
-    b.box(0.003, 0.014, 0.002, { x: 0.06, y: 0.364, z: 0.321, rz: -0.6, m: 'paint', c: '#c02020' });
-    b.tube([[0.0, 0.04, 0.24], [0.12, 0.0, 0.22], [0.2, 0.04, 0.06], [0.21, 0.1, -0.03]], 0.016, { m: 'rubber', c: '#1f2226', seg: 16 });
+  const chest = built('hc2_' + k, (b) => {
+    b.lathe([[0.15, -0.02], [0.163, 0.08], [0.182, 0.2], [0.196, 0.31], [0.19, 0.39], [0.155, 0.455], [0.08, 0.49], [0.0, 0.5]], { ...suit, sz: 0.68, seg: 28 });
+    b.cyl(0.184, 0.18, 0.036, { y: 0.17, ...REFL, sz: 0.7, seg: 28, caps: 'none' });                       // reflective band
+    b.torus(0.075, 0.03, { y: 0.475, rx: PI / 2, ...acc, seg: 20 });                                    // collar
+    b.box(0.012, 0.3, 0.008, { y: 0.24, z: -0.132, rx: -0.06, m: 'metal', c: '#3a3f45', bevel: 0.003 }); // zipper
+    b.box(0.016, 0.026, 0.01, { y: 0.39, z: -0.128, m: 'chrome', c: '#d0d4d8', bevel: 0.003 });
+    b.box(0.1, 0.034, 0.008, { x: 0.085, y: 0.33, z: -0.131, ry: -0.18, m: 'paint', c: '#ffffff', tex: 'logo_panic' }); // name patch
+    b.box(0.09, 0.085, 0.016, { x: -0.085, y: 0.31, z: -0.128, ry: 0.18, ...acc, bevel: 0.01 });          // pocket
+    b.cyl(0.008, 0.008, 0.008, { rx: PI / 2, x: -0.085, y: 0.34, z: -0.139, m: 'brass', c: '#e0b040' });
+    // harness straps over the shoulders + sprayer tank on the back
+    for (const sd of [-1, 1]) b.tube([[sd * 0.1, 0.0, -0.115], [sd * 0.105, 0.2, -0.13], [sd * 0.105, 0.36, -0.128], [sd * 0.1, 0.46, -0.06], [sd * 0.1, 0.47, 0.05], [sd * 0.1, 0.38, 0.13], [sd * 0.1, 0.1, 0.12]], 0.014, { ...leather, seg: 30, rseg: 6 });
+    b.box(0.21, 0.03, 0.014, { y: 0.24, z: -0.134, ...leather, bevel: 0.006 });
+    b.box(0.04, 0.04, 0.016, { y: 0.24, z: -0.142, m: 'chrome', c: '#cfd3d6', bevel: 0.006 });
+    const tank = { m: 'gloss', c: '#e4e8ec' }, tz = 0.215;
+    b.cyl(0.105, 0.105, 0.36, { y: 0.25, z: tz, ...tank, seg: 22 });
+    b.sphere(0.105, { y: 0.43, z: tz, sy: 0.55, t0: 0, tl: PI / 2, ...tank });
+    b.sphere(0.105, { y: 0.07, z: tz, sy: 0.4, t0: PI / 2, tl: PI / 2, ...tank });
+    b.cyl(0.107, 0.107, 0.05, { y: 0.27, z: tz, m: 'paint', c: '#fff', tex: 'hazard_stripe', texFaces: 'side' });
+    for (const y of [0.12, 0.4]) b.cyl(0.109, 0.109, 0.018, { y, z: tz, ...leather });
+    b.cyl(0.025, 0.025, 0.05, { y: 0.5, z: tz, m: 'metal', c: '#3a3f45' });                               // valve
+    b.torus(0.032, 0.008, { y: 0.53, z: tz, rx: PI / 2, m: 'gloss', c: '#d0302a' });
+    b.cyl(0.026, 0.026, 0.016, { rx: PI / 2, x: 0.06, y: 0.36, z: tz + 0.1, m: 'metal', c: '#3a3f45' });  // gauge
+    b.cyl(0.02, 0.02, 0.004, { rx: PI / 2, x: 0.06, y: 0.36, z: tz + 0.109, m: 'paint', c: '#f4f1e8' });
+    b.box(0.003, 0.015, 0.002, { x: 0.06, y: 0.364, z: tz + 0.112, rz: -0.6, m: 'paint', c: '#c02020' });
+    b.tube([[0.0, 0.05, tz + 0.08], [0.13, 0.0, 0.2], [0.21, 0.05, 0.05], [0.2, 0.12, -0.06]], 0.017, { m: 'rubber', c: '#1f2226', seg: 18 });
   });
-  const head = built(`hh_${k}_${H}`, (b) => {
-    b.cyl(0.055, 0.06, 0.08, { y: 0.02, ...acc });                                                         // neck gaiter
-    b.sphere(0.128, { y: 0.15, sy: 1.06, m: 'plastic', c: SKIN, seg: 18 });                               // head
-    b.sphere(0.138, { y: 0.15, sy: 1.08, p0: PI * 1.5 + 0.75, pl: PI * 2 - 1.5, ...suit, seg: 18 });     // hood
-    // goggles
-    b.torus(0.136, 0.011, { y: 0.18, rx: PI / 2, m: 'rubber', c: '#2a2d31', seg: 22 });
-    for (const s of [-1, 1]) {
-      b.cyl(0.036, 0.04, 0.034, { rx: PI / 2, x: s * 0.052, y: 0.185, z: -0.116, m: 'rubber', c: '#2a2d31' });
-      b.torus(0.034, 0.006, { x: s * 0.052, y: 0.185, z: -0.134, m: 'metal', c: '#7a8288' });
-      b.cyl(0.03, 0.03, 0.006, { rx: PI / 2, x: s * 0.052, y: 0.185, z: -0.133, m: 'glass', c: '#9fe8ff' });
-      b.cyl(0.026, 0.026, 0.004, { rx: PI / 2, x: s * 0.052, y: 0.185, z: -0.128, m: 'glow', c: '#6ad8ff', e: 0.35 });
-    }
-    b.box(0.024, 0.016, 0.02, { y: 0.19, z: -0.13, m: 'rubber', c: '#2a2d31', bevel: 0.005 });
-    // respirator
-    b.box(0.13, 0.095, 0.085, { y: 0.085, z: -0.1, m: 'rubber', c: S.mask, bevel: 0.035 });
-    b.cyl(0.024, 0.026, 0.03, { rx: PI / 2, y: 0.075, z: -0.148, m: 'rubber', c: '#2a2d31' });
-    b.torus(0.02, 0.004, { y: 0.075, z: -0.164, m: 'metal', c: '#7a8288' });
-    for (let i = 0; i < 3; i++) b.box(0.026, 0.003, 0.004, { y: 0.068 + i * 0.007, z: -0.165, m: 'metal', c: '#111' });
-    for (const s of [-1, 1]) b.at({ x: s * 0.075, y: 0.062, z: -0.12, ry: s * 0.6, rx: 0.35 }, () => {
-      b.cyl(0.033, 0.033, 0.045, { rx: PI / 2, z: -0.022, m: 'metal', c: '#3a3f45' });
-      for (const z of [-0.012, -0.032]) b.torus(0.034, 0.004, { z, m: 'metal', c: '#5a6066' });
-      b.cyl(0.03, 0.03, 0.008, { rx: PI / 2, z: -0.047, ...acc });
+  const head = built(`hh2_${k}_${H}`, (b) => {
+    const hy = HEAD.y, hr = HEAD.r;
+    b.cyl(0.07, 0.075, 0.07, { y: 0.02, ...acc });                                                        // neck gaiter
+    b.sphere(hr, { y: hy, m: 'plastic', c: SKIN, r: 0.55, str: 0.05, seg: 24 });                         // face
+    b.sphere(hr * 1.08, { y: hy + 0.004, sy: 1.04, p0: PI * 1.5 + 0.92, pl: PI * 2 - 1.84, ...suit, seg: 24 }); // hood (open face)
+    // big googly eyes (the pupils are separate meshes that wobble, see HunterModel)
+    for (const sd of [-1, 1]) b.at({ x: sd * EYE.x, y: EYE.y, z: EYE.z, ry: -sd * EYE.ry, rx: EYE.rx }, () => {
+      b.cyl(EYE.r, EYE.r, 0.02, { rx: PI / 2, m: 'porcelain', c: '#fbfaf5', seg: 28 });
+      b.torus(EYE.r, 0.006, { z: -0.008, m: 'gloss', c: '#f4f4f0', seg: 28, rseg: 6 });                 // clear plastic rim
+      b.sphere(0.008, { x: -0.022, y: 0.024, z: -0.026, m: 'glow', c: '#ffffff', e: 0.7 });              // shine
     });
-    for (const s of [-1, 1]) b.box(0.012, 0.016, 0.12, { x: s * 0.12, y: 0.1, z: -0.03, ry: s * 0.3, m: 'rubber', c: '#2a2d31', bevel: 0.004 });
-    hatGeo(b, H, S);
+    // respirator snout under the eyes
+    b.box(0.1, 0.06, 0.06, { y: 0.106, z: -0.137, rx: 0.15, m: 'rubber', c: S.mask, bevel: 0.027 });
+    b.cyl(0.021, 0.023, 0.024, { rx: PI / 2 + 0.15, y: 0.1, z: -0.17, m: 'rubber', c: '#2a2d31' });
+    for (let i = 0; i < 3; i++) b.box(0.024, 0.0035, 0.005, { y: 0.094 + i * 0.007, z: -0.183, m: 'metal', c: '#111' });
+    for (const sd of [-1, 1]) b.at({ x: sd * 0.058, y: 0.094, z: -0.145, ry: sd * 0.75, rx: 0.3 }, () => {
+      b.cyl(0.022, 0.022, 0.03, { rx: PI / 2, z: -0.014, m: 'gloss', c: S.acc });
+      b.torus(0.023, 0.004, { z: -0.028, m: 'metal', c: '#7a8288' });
+    });
+    for (const sd of [-1, 1]) b.sphere(0.024, { x: sd * 0.105, y: 0.13, z: -0.1, sz: 0.5, m: 'plastic', c: '#f0a090', r: 0.7 }); // rosy cheeks
+    b.at({ y: hy + 0.026, s: 1.2 }, () => b.at({ y: -0.15 }, () => hatGeo(b, H, S)));            // hats were sized for a 0.128 head at y 0.15
   });
-  const arm = (side) => built(`ha_${k}_${side}`, (b) => {
-    b.capsule(0.058, 0.17, { y: -0.12, ...suit, seg: 12 });
-    b.cyl(0.0305, 0.0305, 0.005, { rz: PI / 2, x: side * 0.058, y: -0.06, m: 'paint', c: '#ffffff', tex: 'logo_panic', texFaces: 'side' });
-    b.cyl(0.06, 0.06, 0.024, { y: -0.2, ...REFL });
-    b.sphere(0.07, { y: 0.0, sy: 0.85, ...acc });
+  const arm = (side) => built(`ha2_${k}_${side}`, (b) => {
+    b.sphere(0.08, { ...acc, sy: 0.92, seg: 18 });                                                        // shoulder ball
+    b.capsule(0.066, UA - 0.02, { y: -(UA + 0.02) / 2, ...suit, seg: 16 });                             // bottom cap = elbow ball
+    b.cyl(0.032, 0.032, 0.005, { rz: PI / 2, x: side * 0.066, y: -0.08, m: 'paint', c: '#ffffff', tex: 'logo_panic', texFaces: 'side' });
+    b.cyl(0.068, 0.068, 0.026, { y: -0.19, ...REFL });
   });
-  const fore = built('hf_' + k, (b) => {
-    b.capsule(0.05, 0.15, { y: -0.105, ...suit, seg: 12 });
-    b.cyl(0.054, 0.05, 0.07, { y: -0.215, ...glove, seg: 12 });
-    b.cyl(0.056, 0.056, 0.016, { y: -0.2, ...acc, seg: 12 });
+  const fore = built('hf2_' + k, (b) => {
+    b.capsule(0.058, FA - 0.04, { y: -FA / 2 + 0.02, ...suit, seg: 16 });
+    b.cyl(0.07, 0.062, 0.075, { y: -FA + 0.03, m: 'rubber', c: S.glove, seg: 16 });                      // glove gauntlet
+    b.torus(0.069, 0.01, { y: -FA + 0.067, rx: PI / 2, ...acc, seg: 16 });
   });
-  const thigh = (side) => built(`ht_${k}_${side}`, (b) => {
-    b.capsule(0.076, 0.28, { y: -0.2, ...suit, seg: 12 });
-    b.box(0.022, 0.12, 0.1, { x: side * 0.074, y: -0.22, ...suit, bevel: 0.01 });
-    b.box(0.026, 0.035, 0.106, { x: side * 0.075, y: -0.165, ...acc, bevel: 0.008 });
-    b.cyl(0.079, 0.079, 0.03, { y: -0.31, ...REFL });
+  const thigh = (side) => built(`ht2_${k}_${side}`, (b) => {
+    b.sphere(0.09, { ...suit, seg: 18 });                                                                 // hip ball
+    b.capsule(0.087, 0.43, { y: -0.215, ...suit, seg: 16 });                                             // bottom cap = knee ball
+    b.box(0.03, 0.12, 0.1, { x: side * 0.084, y: -0.2, ...suit, bevel: 0.012 });                          // cargo pocket
+    b.box(0.034, 0.036, 0.106, { x: side * 0.086, y: -0.145, ...acc, bevel: 0.01 });
+    b.cyl(0.09, 0.09, 0.03, { y: -0.31, ...REFL });
   });
-  const shin = built('hs_' + k, (b) => {
-    b.capsule(0.066, 0.26, { y: -0.19, ...suit, seg: 12 });
-    b.box(0.1, 0.11, 0.05, { y: -0.03, z: -0.058, m: 'rubber', c: S.acc, bevel: 0.024 });               // knee pad
-    b.cyl(0.07, 0.07, 0.018, { y: -0.03, m: 'rubber', c: '#1f2226' });
+  const shin = built('hs2_' + k, (b) => {
+    b.capsule(0.077, 0.36, { y: -0.18, ...suit, seg: 16 });
+    b.box(0.11, 0.12, 0.05, { y: -0.04, z: -0.066, rx: 0.05, m: 'rubber', c: S.acc, bevel: 0.025 });      // knee pad
+    b.cyl(0.079, 0.079, 0.02, { y: -0.04, m: 'rubber', c: '#1f2226' });
   });
-  const foot = built('hb_' + k, (b) => {
-    const boot = { m: 'leather', c: '#4a3324' };
-    b.cyl(0.07, 0.074, 0.14, { y: 0.04, ...boot, seg: 12 });
-    b.box(0.122, 0.08, 0.24, { y: -0.03, z: -0.045, ...boot, bevel: 0.035 });
-    b.box(0.116, 0.05, 0.07, { y: -0.04, z: -0.15, m: 'leather', c: '#2e2018', bevel: 0.024 });        // toe cap
-    b.box(0.132, 0.028, 0.27, { y: -0.068, z: -0.045, m: 'rubber', c: '#1b1c1e', bevel: 0.01 });      // sole
-    for (let i = 0; i < 6; i++) b.box(0.13, 0.006, 0.012, { y: -0.083, z: -0.16 + i * 0.045, m: 'rubber', c: '#121314' });
-    for (let i = 0; i < 4; i++) { b.box(0.07, 0.006, 0.01, { y: 0.012 + i * 0.022, z: -0.072 + i * 0.012, ry: 0.4, m: 'fabric', c: '#d8c8a0' }); b.box(0.07, 0.006, 0.01, { y: 0.012 + i * 0.022, z: -0.072 + i * 0.012, ry: -0.4, m: 'fabric', c: '#d8c8a0' }); }
-    b.cyl(0.076, 0.076, 0.02, { y: 0.1, m: 'leather', c: '#2e2018' });
+  const foot = built('hb2_' + k, (b) => {
+    const boot = { m: 'leather', c: '#4a3324', str: 0.25 };
+    b.cyl(0.085, 0.088, 0.17, { y: 0.03, ...boot, seg: 16 });
+    b.box(0.14, 0.095, 0.25, { y: -0.03, z: -0.05, ...boot, bevel: 0.045 });
+    b.sphere(0.07, { y: -0.03, z: -0.15, sx: 1.0, sy: 0.75, m: 'leather', c: '#2e2018', str: 0.2 });   // round toe cap
+    b.box(0.15, 0.03, 0.285, { y: -0.068, z: -0.05, m: 'rubber', c: '#1b1c1e', bevel: 0.012 });       // sole
+    for (let i = 0; i < 6; i++) b.box(0.148, 0.007, 0.014, { y: -0.084, z: -0.17 + i * 0.045, m: 'rubber', c: '#121314' });
+    for (let i = 0; i < 4; i++) for (const r of [0.4, -0.4]) b.box(0.075, 0.007, 0.011, { y: 0.012 + i * 0.024, z: -0.08 + i * 0.012, ry: r, m: 'fabric', c: '#e8d8b0' });
+    b.cyl(0.09, 0.09, 0.022, { y: 0.11, m: 'leather', c: '#2e2018' });
   });
   return { pelvis, chest, head, armL: arm(-1), armR: arm(1), fore, thighL: thigh(-1), thighR: thigh(1), shin, foot, handL: handGeo(S.glove, -1), handR: handGeo(S.glove, 1) };
 }
+const pupilGeo = () => built('pupil2', (b) => { b.sphere(0.026, { sz: 0.35, m: 'gloss', c: '#0b0b0e', seg: 20 }); });
 
 export function hatGeo(b, H, S) {
   const hc = S.acc;
@@ -171,6 +170,8 @@ export function hatGeo(b, H, S) {
 // ------------------------------------------------------------------ IK helpers
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3();
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _q = new THREE.Quaternion();
+const _lt = new THREE.Vector3();   // left-hand target (kept apart from _f, which the IK reuses)
+const _g1 = new THREE.Vector3(), _g2 = new THREE.Vector3(), _g3 = new THREE.Vector3(), _g4 = new THREE.Vector3(), _gq = new THREE.Quaternion();
 // orient a segment modelled along -Y from its origin so it runs from -> to, bending towards pole
 export function placeSeg(obj, from, to, pole) {
   const y = _a.subVectors(from, to).normalize();
@@ -193,7 +194,6 @@ const bump = (t, a, b) => (t <= a || t >= b) ? 0 : Math.sin((t - a) / (b - a) * 
 const lerp = (a, b, t) => a + (b - a) * t;
 
 // ------------------------------------------------------------------ third-person hunter
-const UA = 0.265, FA = 0.225;
 export class HunterModel extends THREE.Group {
   constructor(skin = 0, hat = 0, finish = 0) {
     super();
@@ -212,6 +212,12 @@ export class HunterModel extends THREE.Group {
     this.spine = new THREE.Group(); this.spine.position.y = 0.05; this.root.add(this.spine);
     this.spine.add(M(P.chest));
     this.neck = new THREE.Group(); this.neck.position.y = 0.48; this.neck.add(M(P.head)); this.spine.add(this.neck);
+    // googly eyes: each pupil slides around its eye, pushed by gravity and the head's own motion
+    this.eyes = [-1, 1].map((sd) => {
+      const f = new THREE.Group(); f.position.set(sd * EYE.x, EYE.y, EYE.z); f.rotation.set(EYE.rx, -sd * EYE.ry, 0);
+      const pm = M(pupilGeo()); pm.position.z = -0.011; f.add(pm); this.neck.add(f);
+      return { f, p: pm, x: (Math.random() - 0.5) * 0.02, y: -0.01, vx: 0, vy: 0, k: 48 + sd * 7 + Math.random() * 6, c: 2.2 + Math.random() * 1.2 };
+    });
     const arm = (s) => {
       const up = M(s < 0 ? P.armL : P.armR), fo = M(P.fore), ha = M(s < 0 ? P.handL : P.handR);
       this.spine.add(up); this.spine.add(fo); this.spine.add(ha);
@@ -236,7 +242,35 @@ export class HunterModel extends THREE.Group {
     this.spinG.position.set(...pv); this.gun.position.set(-pv[0], -pv[1], -pv[2]);
     this.act = null; this.gun.restParts();
   }
+  // jolt the pupils (shots, emotes)
+  boggle(k = 1) { for (const e of this.eyes) { const a = Math.random() * PI * 2; e.vx += Math.cos(a) * 0.6 * k; e.vy += Math.sin(a) * 0.6 * k; } }
+  _googly(dt) {
+    if (dt <= 0) return;
+    this.neck.updateWorldMatrix(true, false);
+    const R = EYE.r - 0.03;
+    for (const e of this.eyes) {
+      // each eye tracks its own motion, so head turns slosh the pupils too
+      e.f.updateWorldMatrix(false, false);
+      const wp = _g1.setFromMatrixPosition(e.f.matrixWorld);
+      if (!e.hp) { e.hp = wp.clone(); e.hv = new THREE.Vector3(); }
+      const v = _g2.subVectors(wp, e.hp).divideScalar(dt), acc = _g3.subVectors(v, e.hv).divideScalar(dt);
+      if (v.lengthSq() > 400) { v.set(0, 0, 0); acc.set(0, 0, 0); }   // teleport / respawn
+      if (acc.lengthSq() > 3600) acc.setLength(60);
+      e.hp.copy(wp); e.hv.copy(v);
+      _gq.setFromRotationMatrix(e.f.matrixWorld).invert();
+      const gl = _g4.set(-acc.x * 1.8, -9.8 - acc.y * 1.8, -acc.z * 1.8).applyQuaternion(_gq);   // felt gravity in eye space
+      const n = dt > 0.025 ? 2 : 1, h = dt / n;
+      for (let i = 0; i < n; i++) {
+        e.vx += (gl.x * 0.07 - e.k * e.x - e.c * e.vx) * h; e.vy += (gl.y * 0.07 - e.k * e.y - e.c * e.vy) * h;
+        e.x += e.vx * h; e.y += e.vy * h;
+        const r = Math.hypot(e.x, e.y);
+        if (r > R) { const nx = e.x / r, ny = e.y / r, vn = e.vx * nx + e.vy * ny; e.x = nx * R; e.y = ny * R; if (vn > 0) { e.vx -= 1.55 * vn * nx; e.vy -= 1.55 * vn * ny; } }
+      }
+      e.p.position.x = e.x; e.p.position.y = e.y;
+    }
+  }
   fire(w) {
+    this.boggle(w === 'shotgun' ? 0.7 : 0.25);
     if (w === 'wrench') { this.swing = 1; this.swingDir = -this.swingDir; return; }
     this.kick = w === 'shotgun' ? 1.4 : w === 'revolver' ? 1.2 : 0.7;
     if (this.act && this.act.k !== 'reload') this.act = null;
@@ -244,7 +278,7 @@ export class HunterModel extends THREE.Group {
     if (w === 'shotgun') this.pumpT = 0.0001;
   }
   // emotes / actions: 0 spin, 1 inspect, 2 flex, 3 wave; 'reload'
-  play(k, dur) { this.act = { k, t: 0, dur: dur || (k === 'spin' ? 0.8 : k === 'reload' ? 1.6 : 1.4) }; }
+  play(k, dur) { this.act = { k, t: 0, dur: dur || (k === 'spin' ? 0.8 : k === 'reload' ? 1.6 : 1.4) }; if (k !== 'reload') this.boggle(1.2); }
   emote(e) { this.play(['spin', 'inspect', 'flex', 'wave'][e % 4] || 'spin'); }
   update(dt, speed, onGround, pitch, reloading) {
     this.t += dt;
@@ -300,15 +334,15 @@ export class HunterModel extends THREE.Group {
         h.rotation.z += bump(t, 0.05, 0.55) * 1.2 - bump(t, 0.5, 0.95) * 0.9; h.rotation.y -= bump(t, 0.05, 0.95) * 0.7; h.position.y += bump(t, 0, 1) * 0.08; h.position.x -= bump(t, 0, 1) * 0.08;
       } else if (A.k === 'flex') {
         h.position.y += bump(t, 0, 1) * 0.32; h.rotation.x += bump(t, 0, 1) * 1.3; h.position.z += bump(t, 0, 1) * 0.12; this.spine.rotation.x -= bump(t, 0, 1) * 0.15;
-        leftFree = 1; leftT = _f.set(-0.3, 0.55 + Math.sin(A.t * 14) * 0.03, -0.05); leftR = 'up';
+        leftFree = 1; leftT = _lt.set(-0.3, 0.55 + Math.sin(A.t * 14) * 0.03, -0.05); leftR = 'up';
       } else if (A.k === 'wave') {
-        leftFree = 1; leftT = _f.set(-0.36, 0.62, -0.12 + Math.sin(A.t * 13) * 0.08); leftR = 'up';
+        leftFree = 1; leftT = _lt.set(-0.36, 0.62, -0.12 + Math.sin(A.t * 13) * 0.08); leftR = 'up';
       } else if (A.k === 'reload') {
         h.rotation.z += bump(t, 0.0, 1.0) * 0.45; h.rotation.x += bump(t, 0.0, 1.0) * 0.25; h.position.y += bump(t, 0, 1) * 0.04;
         if (this.cur === 'smg' && parts.mag) { const out = bump(t, 0.12, 0.7); parts.mag.position.y = parts.mag.userData.rest.y - out * 0.25; parts.mag.visible = out < 0.9; }
         if (this.cur === 'revolver' && parts.crane) { parts.crane.rotation.z = bump(t, 0.05, 0.92) * 1.3; }
         if (this.cur === 'shotgun' && parts.pump) { /* shells go in the loading port */ }
-        leftFree = 1; leftT = _f.set(-0.12 + bump(t, 0.2, 0.8) * 0.02, 0.12 + bump(t, 0.6, 0.95) * 0.12, -0.18);
+        leftFree = 1; leftT = _lt.set(-0.12 + bump(t, 0.2, 0.8) * 0.02, 0.12 + bump(t, 0.6, 0.95) * 0.12, -0.18);
       }
       if (A.t >= A.dur) { if (A.k === 'reload') this.reloadEnd = this.t; this.act = null; }
     }
@@ -326,18 +360,19 @@ export class HunterModel extends THREE.Group {
       this._hand(this.armL, fm, -1);
     } else {
       // free left hand: resting at the side, or the given target
-      const tgt = leftT || _f.set(-0.25, 0.08, -0.02);
+      const tgt = leftT || _lt.set(-0.25, 0.08, -0.02);
       const rm = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(leftR === 'up' ? -1.6 : 0.2, 0, leftR === 'up' ? 0.3 : 0.1)); rm.setPosition(tgt);
       this._hand(this.armL, rm, -1);
     }
+    this._googly(dt);
   }
   _hand(A, hm, side) {
     A.ha.matrix.copy(hm); A.ha.matrix.decompose(A.ha.position, A.ha.quaternion, A.ha.scale);
     const W = _f.set(side * WRIST[0], WRIST[1], WRIST[2]).applyMatrix4(hm);
     const E = new THREE.Vector3();
-    solveIK(A.S, W, UA, FA, A.pole, E);
-    placeSeg(A.up, A.S, E, A.pole);
-    const W2 = new THREE.Vector3().subVectors(W, E).normalize().multiplyScalar(FA).add(E);
-    placeSeg(A.fo, E, W2, A.pole);
+    const st = Math.min(1.3, Math.max(1, A.S.distanceTo(W) / (UA + FA - 0.002)));
+    solveIK(A.S, W, UA * st, FA * st, A.pole, E);
+    placeSeg(A.up, A.S, E, A.pole); A.up.scale.set(1, st, 1);
+    placeSeg(A.fo, E, W, A.pole); A.fo.scale.set(1, Math.max(0.6, E.distanceTo(W) / FA), 1);
   }
 }

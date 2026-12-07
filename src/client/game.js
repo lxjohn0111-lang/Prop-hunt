@@ -34,7 +34,7 @@ const FEEL = {
   revolver: { bloom: 0.55, recover: 2.2, kick: 0.075, yawK: 0.01, shake: 0.16, spinAfter: 1, fovKick: 1.5 },
   wrench: { bloom: 0, recover: 3, kick: 0, yawK: 0, shake: 0.05, spinAfter: 99 },
 };
-const DRESS_CATS = [{ k: 'skin', label: 'SUIT', icon: '👕', focus: { y: 1.0, d: 2.6, x: 0 } }, { k: 'hat', label: 'HAT', icon: '🎩', focus: { y: 1.62, d: 1.25, x: 0 } }, { k: 'gun', label: 'GUN PAINT', icon: '🎨', focus: { y: 1.28, d: 1.25, x: 0.12 } }];
+const DRESS_CATS = [{ k: 'skin', label: 'SUIT', icon: '👕', focus: { y: 1.0, d: 2.6, x: 0 } }, { k: 'hat', label: 'HAT', icon: '🎩', focus: { y: 1.7, d: 1.45, x: 0 } }, { k: 'gun', label: 'GUN PAINT', icon: '🎨', focus: { y: 1.28, d: 1.25, x: 0.12 } }];
 const TIPS = [
   'Props: the best hiding spot is next to a twin of yourself.',
   'Hunters: missing costs health. Hitting a prop heals you back.',
