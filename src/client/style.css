@@ -208,3 +208,6 @@ i.bot { font-style: normal; font-size: .65em; background: rgba(255,255,255,.15);
   .mcard { transform: scale(.8); }
 }
 .touch .lh, .touch #lockhint, .touch .lobbystart { display: none !important; }
+
+/* pointer-lock fallback (sandboxed frames): hide the cursor while steering with the mouse */
+body.softlock, body.softlock #c { cursor: none; }

@@ -54,6 +54,10 @@ Other ways to pick a server:
 
 - `?server=wss://your-host/ws` in the URL. `?server=off` forces offline mode.
 - Build-time: `VITE_SERVER_URL=wss://your-host/ws npm run build`. Use this for the CrazyGames upload.
+  `VITE_SERVER_URL=off` builds an offline-only version (bots), e.g. for embedding in a sandboxed page.
+
+If the page is embedded in a frame that refuses pointer lock, mouse look falls back to plain mouse movement
+(cursor hidden; Esc or clicking outside pauses).
 
 If the server can't be reached within 2.5 s, the game falls back to the offline room with bots.
 

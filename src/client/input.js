@@ -6,15 +6,17 @@ export class Input {
     this.dx = 0; this.dy = 0; this.wheel = 0;
     this.m0 = false; this.m2 = false; this.m0hit = false; this.m2hit = false;
     this.enabled = true;
+    this.soft = false; this.softOn = false; this.everLocked = false;
     this.isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window && navigator.maxTouchPoints > 0;
     this.move = { x: 0, y: 0 };
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
+      if (e.code === 'Escape' && this.soft && this.softOn) { this._setSoft(false); return; }
       if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code) && this.enabled) e.preventDefault();
       this.keys.add(e.code); this.hits.add(e.code);
     });
     addEventListener('keyup', (e) => { this.keys.delete(e.code); });
-    addEventListener('blur', () => { this.keys.clear(); this.m0 = this.m2 = false; });
+    addEventListener('blur', () => { this.keys.clear(); this.m0 = this.m2 = false; if (this.soft) this._setSoft(false); });
     canvas.addEventListener('mousedown', (e) => {
       if (!this.locked && !this.isTouch) { this.requestLock(); return; }
       if (e.button === 0) { this.m0 = true; this.m0hit = true; } if (e.button === 2) { this.m2 = true; this.m2hit = true; }
@@ -23,12 +25,25 @@ export class Input {
     addEventListener('mousemove', (e) => { if (this.locked) { this.dx += e.movementX || 0; this.dy += e.movementY || 0; } });
     addEventListener('wheel', (e) => { if (this.locked) this.wheel += Math.sign(e.deltaY); }, { passive: true });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-    document.addEventListener('pointerlockchange', () => { if (!this.locked) { this.keys.clear(); this.m0 = this.m2 = false; this.onUnlock && this.onUnlock(); } else this.onLock && this.onLock(); });
+    document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement === this.canvas) this.everLocked = true; if (!this.locked) { this.keys.clear(); this.m0 = this.m2 = false; this.onUnlock && this.onUnlock(); } else this.onLock && this.onLock(); });
     if (this.isTouch) { this._touchUI(); document.body.classList.add('touch'); }
   }
-  get locked() { return document.pointerLockElement === this.canvas || this.isTouch || !!this.forceLock; }
-  requestLock() { if (this.isTouch) return; try { const p = this.canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => { try { this.canvas.requestPointerLock(); } catch (e) { /* */ } }); } catch (e) { try { this.canvas.requestPointerLock(); } catch (e2) { /* */ } } }
-  exitLock() { if (document.pointerLockElement) document.exitPointerLock(); }
+  get locked() { return document.pointerLockElement === this.canvas || this.isTouch || !!this.forceLock || (this.soft && this.softOn); }
+  requestLock() {
+    if (this.isTouch) return;
+    if (this.soft) { this._setSoft(true); return; }
+    const plain = () => { try { const q = this.canvas.requestPointerLock(); if (q && q.catch) q.catch(() => { /* handled by the timeout below */ }); } catch (e) { /* */ } };
+    try { const p = this.canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(plain); } catch (e) { plain(); }
+    // embedded in a frame that refuses pointer lock (sandboxed iframe): steer with plain mouse movement instead
+    clearTimeout(this._lockTo);
+    this._lockTo = setTimeout(() => { if (!this.everLocked && document.pointerLockElement !== this.canvas) { this.soft = true; this._setSoft(true); } }, 700);
+  }
+  _setSoft(on) {
+    if (this.softOn === on) return;
+    this.softOn = on; document.body.classList.toggle('softlock', on);
+    if (on) this.onLock && this.onLock(); else { this.keys.clear(); this.m0 = this.m2 = false; this.onUnlock && this.onUnlock(); }
+  }
+  exitLock() { if (document.pointerLockElement) document.exitPointerLock(); if (this.soft) this._setSoft(false); }
   down(c) { return this.enabled && this.keys.has(c); }
   hit(c) { return this.enabled && this.hits.has(c); }
   look() { const r = { x: this.dx, y: this.dy }; this.dx = 0; this.dy = 0; return r; }

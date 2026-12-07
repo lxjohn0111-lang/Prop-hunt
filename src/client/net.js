@@ -45,7 +45,7 @@ export function serverUrl() {
   const q = new URLSearchParams(location.search).get('server');
   if (q) return q === 'off' ? null : q;
   const env = import.meta.env && import.meta.env.VITE_SERVER_URL;
-  if (env) return env;
+  if (env) return env === 'off' ? null : env;
   // when the page is served by our own Node server, use it
   if (location.protocol.startsWith('http') && !/crazygames|localhost:5173|127\.0\.0\.1:5173/.test(location.host + location.hostname)) {
     return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
