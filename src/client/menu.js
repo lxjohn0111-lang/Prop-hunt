@@ -1,11 +1,11 @@
 // Menus. The game never opens on a menu: these only appear when the player leaves gameplay (Esc / pointer
 // unlock -> pause menu; "Leave match" -> main menu).
-import { Profile, saveProfile, buy, SKIN_PRICE, HAT_PRICE, xpForLevel } from './progress.js';
-import { SKINS, HATS } from './characters.js';
+import { Profile, saveProfile, buy, SKIN_PRICE, HAT_PRICE, FINISH_PRICE, xpForLevel } from './progress.js';
+import { SKINS, HATS, FINISHES } from './characters.js';
 import { sfx } from './audio.js';
 import { esc } from './hud.js';
 
-const HAT_ICON = ['🧢', '⛑️', '🧶', '🤠', '👑', '🔶', '🚁', '👨‍🍳'];
+export const HAT_ICON = ['🧢', '⛑️', '🧶', '🤠', '👑', '🔶', '🚁', '👨‍🍳', '🎩', '⚔️'];
 
 export class Menu {
   constructor(handlers) {
@@ -29,7 +29,8 @@ export class Menu {
     } else if (this.tab === 'custom') {
       body = `<h3>Hunter suit</h3><div class="shopgrid">${SKINS.map((s, i) => { const own = P.skins.includes(i); return `<div class="shopitem ${P.skin === i ? 'on' : ''} ${own ? '' : 'locked'}" data-skin="${i}"><div class="sw" style="background:linear-gradient(135deg, ${s.suit} 55%, ${s.acc} 55%)"></div>${esc(s.name)}<div class="pr">${own ? (P.skin === i ? 'Equipped' : 'Owned') : '🪙 ' + SKIN_PRICE[i]}</div></div>`; }).join('')}</div>
         <h3>Hat</h3><div class="shopgrid">${HATS.map((h, i) => { const own = P.hats.includes(i); return `<div class="shopitem ${P.hat === i ? 'on' : ''} ${own ? '' : 'locked'}" data-hat="${i}"><div class="sw" style="font-size:34px;line-height:46px;background:rgba(255,255,255,.06)">${HAT_ICON[i]}</div>${esc(h)}<div class="pr">${own ? (P.hat === i ? 'Equipped' : 'Owned') : '🪙 ' + HAT_PRICE[i]}</div></div>`; }).join('')}</div>
-        <p style="opacity:.7">Earn coins every round — and 100 bonus coins per level up.</p>`;
+        <h3>Gun paint</h3><div class="shopgrid">${FINISHES.map((f, i) => { const own = P.guns.includes(i); return `<div class="shopitem ${P.gun === i ? 'on' : ''} ${own ? '' : 'locked'}" data-gun="${i}"><div class="sw" style="background:linear-gradient(135deg, ${f.sw[0]} 55%, ${f.sw[1]} 55%)"></div>${esc(f.name)}<div class="pr">${own ? (P.gun === i ? 'Equipped' : 'Owned') : '🪙 ' + FINISH_PRICE[i]}</div></div>`; }).join('')}</div>
+        <p style="opacity:.7">Earn coins every round — and 100 bonus coins per level up. Tip: as a hunter, try outfits on in the Ready Room while the props hide.</p>`;
     } else if (this.tab === 'settings') {
       const S = P.settings;
       body = `<div class="set">
@@ -44,7 +45,7 @@ export class Menu {
       </div>`;
     } else if (this.tab === 'how') {
       body = `<div class="how"><div><h4 class="p">PROPS</h4>Look at any object and press <kbd>E</kbd> / click to <b>become it</b>. Find a spot where you blend in and stay still.<br><kbd>R</kbd> lock rotation · <kbd>F</kbd> taunt (points!) · <kbd>T</kbd> taunt menu · <kbd>G</kbd> drop a decoy · <kbd>Space</kbd> jump<br>Survive until the timer runs out.</div>
-        <div><h4 class="h">HUNTERS</h4>You're blind for the first 25 seconds. Then find the props! Shooting a <b>normal</b> object costs you health, hitting a prop heals you.<br><kbd>1</kbd> Pest-o-Matic · <kbd>2</kbd> Scatterblaster · <kbd>3</kbd> Big Wrench · <kbd>R</kbd> reload · <kbd>G</kbd> bug bomb</div>
+        <div><h4 class="h">HUNTERS</h4>While props hide you wait in the <b>Ready Room</b>: customize your hunter (<kbd>C</kbd>) and practise on the range. Then find the props! Shooting a <b>normal</b> object costs you health, hitting a prop heals you.<br><kbd>1</kbd> Pest-o-Matic · <kbd>2</kbd> Scatterblaster · <kbd>3</kbd> Lucky Six · <kbd>4</kbd> Big Wrench · <kbd>R</kbd> reload · <kbd>G</kbd> bug bomb · <kbd>F</kbd> spin your gun · <kbd>V</kbd> inspect</div>
         <div><h4>TIPS</h4>Props that are moving, duplicated, floating or in odd places are suspicious. Listen for taunts. Teams swap every round.</div>
         <div><h4>GENERAL</h4><kbd>Tab</kbd> scoreboard · <kbd>Esc</kbd> menu · Mouse wheel zooms the prop camera. Every 2 rounds you vote for the next map.</div></div>`;
     }
@@ -58,6 +59,7 @@ export class Menu {
     for (const b of r.querySelectorAll('[data-tab]')) b.onclick = () => { sfx('ui'); this.tab = b.dataset.tab; this.render(); };
     for (const b of r.querySelectorAll('[data-a]')) b.onclick = () => { sfx('uiok'); const a = b.dataset.a; if (this.h[a]) this.h[a](); };
     for (const b of r.querySelectorAll('[data-skin]')) b.onclick = () => { const i = +b.dataset.skin; if (buy('skin', i)) { sfx('coin'); this.h.cosmeticsChanged(); } else sfx('penalty'); this.render(); };
+    for (const b of r.querySelectorAll('[data-gun]')) b.onclick = () => { const i = +b.dataset.gun; if (buy('gun', i)) { sfx('coin'); this.h.cosmeticsChanged(); } else sfx('penalty'); this.render(); };
     for (const b of r.querySelectorAll('[data-hat]')) b.onclick = () => { const i = +b.dataset.hat; if (buy('hat', i)) { sfx('coin'); this.h.cosmeticsChanged(); } else sfx('penalty'); this.render(); };
     const S = Profile.settings;
     const bind = (id, key, fmt, parse = parseFloat) => { const el = r.querySelector('#s-' + id); if (!el) return; el.oninput = () => { S[key] = parse(el.value); const v = r.querySelector('#v-' + id); if (v) v.textContent = fmt(S[key]); saveProfile(); this.h.applySettings(); }; };

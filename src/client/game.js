@@ -8,21 +8,32 @@ import { getMaterials } from '../engine/materials.js';
 import { buildMap, mapInfo } from '../shared/maps/index.js';
 import { buildWorld } from '../shared/mapworld.js';
 import { stepCharacter, wishFromInput } from '../shared/movement.js';
-import { PHYS, TEAM, WEAPONS, GRENADE, propHull, SCORE, PHASE_TIME } from '../shared/constants.js';
+import { PHYS, TEAM, WEAPONS, WLIST, BLOOM_MAX, GRENADE, propHull, SCORE, PHASE_TIME } from '../shared/constants.js';
 import { F, spreadDir } from '../shared/game/room.js';
 import { rayObb } from '../shared/collision.js';
 import { mulberry32 } from '../shared/rng.js';
 import { TAUNTS } from '../shared/taunts.js';
-import { HunterModel, ViewModel, grenadeMesh } from './characters.js';
+import { HunterModel, ViewModel, VS, grenadeMesh, SKINS, HATS, FINISHES, META } from './characters.js';
+import { LockerView } from './locker.js';
+import { HAT_ICON } from './menu.js';
 import { FX } from './fx.js';
 import { sfx, taunt as tauntSfx, playMusic, setIntensity, setListener, setMuted } from './audio.js';
-import { Profile, addXP, saveProfile, xpForLevel, cosmetics } from './progress.js';
+import { Profile, addXP, saveProfile, xpForLevel, cosmetics, buy, owns, price } from './progress.js';
 import { sdk } from './sdk.js';
 import { esc } from './hud.js';
 
-const WIDX = [null, 'smg', 'shotgun', 'wrench'];
-const WORDER = ['smg', 'shotgun', 'wrench'];
-const HOW = { smg: '<i class="kfw">PEST-O-MATIC</i>', shotgun: '<i class="kfw">SCATTERBLASTER</i>', wrench: '<i class="kfw">BIG WRENCH</i>', nade: '<i class="kfw">BUG BOMB</i>' };
+const WIDX = [null, ...WLIST];   // snapshot weapon index (1-based)
+const WORDER = WLIST;
+const HOW = { smg: '<i class="kfw">PEST-O-MATIC</i>', shotgun: '<i class="kfw">SCATTERBLASTER</i>', revolver: '<i class="kfw">LUCKY SIX</i>', wrench: '<i class="kfw">BIG WRENCH</i>', nade: '<i class="kfw">BUG BOMB</i>' };
+// per-weapon handling: spread bloom added per shot (decays when you stop), camera kick, and how long a burst
+// has to be before the hunter shows off with a gun spin
+const FEEL = {
+  smg: { bloom: 0.09, recover: 1.6, kick: 0.010, yawK: 0.0035, shake: 0.03, spinAfter: 10 },
+  shotgun: { bloom: 0, recover: 3, kick: 0.06, yawK: 0.012, shake: 0.24, spinAfter: 2, fovKick: 3 },
+  revolver: { bloom: 0.55, recover: 2.2, kick: 0.075, yawK: 0.01, shake: 0.16, spinAfter: 1, fovKick: 1.5 },
+  wrench: { bloom: 0, recover: 3, kick: 0, yawK: 0, shake: 0.05, spinAfter: 99 },
+};
+const DRESS_CATS = [{ k: 'skin', label: 'SUIT', focus: { y: 1.0, d: 2.6, x: 0 } }, { k: 'hat', label: 'HAT', focus: { y: 1.62, d: 1.25, x: 0 } }, { k: 'gun', label: 'GUN PAINT', focus: { y: 1.28, d: 1.25, x: 0.12 } }];
 const TIPS = [
   'Props: the best hiding spot is next to a twin of yourself.',
   'Hunters: missing costs health. Hitting a prop heals you back.',
@@ -49,7 +60,8 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(Profile.settings.fov, innerWidth / innerHeight, 0.02, 420);
     this.camera.rotation.order = 'YXZ';
     this.fx = null; this.wv = null; this.world = null; this.map = null;
-    this.vm = new ViewModel(Profile.skin); this.vm.visible = false; this.camera.add(this.vm);
+    this.vm = this._makeVM(Profile.skin, Profile.gun);
+    this.locker = null; this.meHunter = null; this.meHunterKey = null;
     this.hlMat = new THREE.MeshBasicMaterial({ color: '#7dffb2', side: THREE.BackSide, transparent: true, opacity: 0.8, depthWrite: false, fog: false });
     this.hl = new THREE.Group(); this.hl.visible = false; this.hlKey = null;
     this.gradeBase = { exposure: R.grade.exposure, sat: R.grade.sat, contrast: R.grade.contrast, outline: R.grade.outline, bloom: R.grade.bloom, vignette: R.grade.vignette, grain: R.grade.grain, shadowTint: R.grade.shadowTint.toArray(), hiTint: R.grade.hiTint.toArray() };
@@ -77,7 +89,8 @@ export class Game {
     this.myVote = null; this.voteOpts = null; this.voteCounts = null;
     this.pendingMap = null; this.loadFrames = 0; this.mapId = null;
     this.lastAdT = this.lastAdT ?? performance.now() / 1000;
-    this.lightT = 6; this.flashK = 0; this.lastBeep = -1;
+    this.lightT = 6; this.flashK = 0; this.lastBeep = -1; this.relFlash = 0;
+    this.bloom = 1; this.burst = 0; this.lastShotT = -9; this.spinQ = -1; this.fovKick = 0; this.dress = null; this.rangeBest = this.rangeBest || 0;
     this.firstFrame = false;
     if (this.meObj) { this.meObj.removeFromParent(); this.meObj = null; this.meKey = null; }
   }
@@ -95,6 +108,7 @@ export class Game {
     if (this.net) try { this.net.close(); } catch (e) { /* */ }
     this.net = null;
     this.hud.roundEnd(null); this.hud.vote(null); this.hud.blind(false); this.hud.lobby(false); this.hud.spectate(null); this.hud.tauntMenu(false); this.hud.scoreboard(false);
+    this._closeDress(true); this.hud.locker(null);
     this.vm.visible = false; this.hl.visible = false;
   }
 
@@ -120,6 +134,13 @@ export class Game {
     b.x = m.x; b.y = m.y; b.z = m.z; b.vx = b.vy = b.vz = 0; b.onGround = true;
     if (m.yaw !== undefined) { this.yaw = m.yaw; this.pitch = 0; this.propYaw = m.yaw; }
     this.eyeY = null;
+    if (m.rel) {
+      // released from the ready room: white-out, rumble, weapon up
+      this._closeDress(true);
+      this.relFlash = 1; this.R.grade.flashCol.setRGB(1, 0.97, 0.9);
+      sfx('release'); if (this.fx) this.fx.shake += 0.6;
+      this.vm.setWeapon(this.weapon); this.vm.cur = null; this.vm.setWeapon(this.weapon);
+    }
   }
 
   // ------------------------------------------------------------------ map loading
@@ -151,6 +172,9 @@ export class Game {
     if (this.meObj) { this.meObj.removeFromParent(); this.meObj = null; this.meKey = null; }
     this.hl.removeFromParent(); this.camera.removeFromParent();
     if (this.fx) this.fx.detach();
+    if (this.locker) { this.locker.dispose(); this.locker = null; }
+    if (this.meHunter) { this.meHunter.removeFromParent(); this.meHunter = null; this.meHunterKey = null; }
+    this._closeDress(true);
     if (this.wv) this.wv.dispose();
     this.wobbles.clear();
     const map = this.map = buildMap(id);
@@ -162,6 +186,13 @@ export class Game {
     const scene = this.wv.scene;
     if (!this.fx) this.fx = new FX(scene); else { this.fx.clear(); this.fx.attach(scene); }
     scene.add(this.camera); scene.add(this.hl);
+    if (map.locker) {
+      this.locker = new LockerView(map, scene);
+      this.locker.setFinish(Profile.gun);
+      // the mirror shows your own hunter (and hides the floating first-person hands)
+      this.locker.onMirror = (on) => { if (this.meHunter) this.meHunter.visible = on || !!this.dress; if (on) { this._vmVis = this.vm.visible; this.vm.visible = false; } else this.vm.visible = this._vmVis; };
+    }
+    this.fx.onTink = (k, p, v) => sfx(k === 'shell' ? 'shelltink' : 'tink', p, 0.5 * v);
     // colour grade
     const g = R.grade, base = this.gradeBase, mg = map.env.grade || {};
     for (const k of ['exposure', 'sat', 'contrast', 'outline', 'bloom', 'vignette', 'grain']) g[k] = mg[k] ?? base[k];
@@ -262,6 +293,7 @@ export class Game {
         break;
       }
       case 'shot': this._onShot(ev); break;
+      case 'emo': { if (ev.id !== this.myId) { const e = this.ents.get(ev.id); if (e && e.model) { e.model.emote(ev.e); if (ev.e === 0) sfx('whoosh', e.obj.position, 0.6); } } break; }
       case 'wob': this.wobbles.set(ev.id, 0); break;
       case 'hit': {
         const e = this.ents.get(ev.id); if (e) e.wob = 1;
@@ -296,19 +328,44 @@ export class Game {
     const w = ev.w;
     if (!mine) {
       const src = e && e.obj ? e.obj.position : { x: ev.o[0], y: ev.o[1] - 1.6, z: ev.o[2] };
-      sfx(w === 'wrench' ? 'swing' : w, { x: src.x, y: src.y + 1.4, z: src.z });
-      if (w === 'shotgun') setTimeout(() => sfx('pump', { x: src.x, y: src.y + 1.4, z: src.z }, 0.7), 380);
+      const sp = { x: src.x, y: src.y + 1.4, z: src.z };
+      sfx(w === 'wrench' ? 'swing' : w, sp);
+      if (w === 'shotgun') setTimeout(() => sfx('pump', sp, 0.7), 380);
+      if (w === 'revolver') sfx('hammer', sp, 0.5);
       if (e && e.model) e.model.fire(w);
       if (e) e.kick = 1;
-      // muzzle in world space
+      // muzzle in world space, straight from the third-person gun
       let mx = ev.o[0], my = ev.o[1] - 0.25, mz = ev.o[2];
-      if (e && e.obj) { const yw = e.obj.rotation.y; mx = e.obj.position.x - Math.sin(yw) * 0.75 + Math.cos(yw) * 0.18; mz = e.obj.position.z - Math.cos(yw) * 0.75 - Math.sin(yw) * 0.18; my = e.obj.position.y + 1.25; }
+      const gm = META[w];
+      if (e && e.model && e.model.gun && gm && gm.muzzle) {
+        e.model.updateMatrixWorld(true);
+        _v.set(...gm.muzzle).applyMatrix4(e.model.gun.matrixWorld); mx = _v.x; my = _v.y; mz = _v.z;
+        if (gm.eject && w !== 'revolver') {
+          _v.set(...gm.eject).applyMatrix4(e.model.gun.matrixWorld); _v2.set(1, 0.6, 0.2).transformDirection(e.model.gun.matrixWorld);
+          const k = w === 'shotgun' ? 'shell' : 'brass', ex = _v.x, ey = _v.y, ez = _v.z, vx = _v2.x * 2.2, vy = _v2.y * 2 + 1, vz = _v2.z * 2.2;
+          setTimeout(() => this.fx && this.fx.casing(k, ex, ey, ez, vx, vy, vz, src.y), w === 'shotgun' ? 380 : 0);
+        }
+      }
       if (w !== 'wrench') this.fx.flash(mx, my, mz, 0.5);
       for (const h of ev.h) {
         if (w !== 'wrench') this.fx.tracer(new THREE.Vector3(mx, my, mz), new THREE.Vector3(h[0], h[1], h[2]));
         this._impact(h[0], h[1], h[2], h[3], -(h[0] - ev.o[0]), -(h[1] - ev.o[1]), -(h[2] - ev.o[2]), w, false);
+        if (this.locker) { const dx = h[0] - ev.o[0], dy = h[1] - ev.o[1], dz = h[2] - ev.o[2], l = Math.hypot(dx, dy, dz) || 1; this._rangeHit([...ev.o], [dx / l, dy / l, dz / l], l + 0.3, false); }
       }
     }
+  }
+  // shooting range in the ready room: knock down targets (local visuals for everyone, score for the shooter)
+  _rangeHit(o, d, tMax, mine) {
+    const L = this.locker; if (!L) return false;
+    const h = L.hitTest(o, d, tMax); if (!h) return false;
+    const r = L.knock(h);
+    const x = o[0] + d[0] * h.t, y = o[1] + d[1] * h.t, z = o[2] + d[2] * h.t;
+    if (this.fx) { this.fx.sparks(x, y, z, 6, h.i === -1 ? '#ffe040' : '#ffffff', -d[0], -d[1], -d[2]); if (h.i === -1) this.fx.debris(x, y, z, 8, ['#ffd23f', '#ff8c42'], { speed: 2, up: 2, size: 0.03, life: 0.7 }); }
+    if (!mine) { sfx(h.i === -1 ? 'quack' : 'ding', { x, y, z }, 0.6); L.score -= r.pts; return true; }
+    sfx(h.i === -1 ? 'quack' : r.bull ? 'bullseye' : 'ding', { x, y, z }, 0.9); this.hud.hitmarker(r.bull);
+    this._dmgNum(x, y + 0.2, z, h.i === -1 ? 'DUCK! +3' : r.bull ? 'BULLSEYE +2' : '+1', r.bull ? 'hit big' : 'hit');
+    if (L.score > this.rangeBest) this.rangeBest = L.score;
+    return true;
   }
   _impact(x, y, z, kind, nx, ny, nz, w, mine, exact) {
     const fx = this.fx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
@@ -360,6 +417,7 @@ export class Game {
       const label = n >= 4 ? 'RAMPAGE!' : n === 3 ? 'TRIPLE FIND!' : n === 2 ? 'DOUBLE FIND!' : 'PROP FOUND!';
       H.center(label, `${esc(victim ? victim.n : '')} was a <b>${esc(propName(ev.type || ''))}</b> · +${SCORE.kill}`, 'hunter', 1.8);
       if (n >= 2) sfx('sting');
+      this.spinQ = this.now + 0.45;   // victory twirl
     }
     if (ev.id === this.myId) {
       if (ev.how === 'curiosity') H.center('YOU DIED OF CURIOSITY', 'Shooting innocent objects hurts you!', 'bad', 3);
@@ -435,7 +493,8 @@ export class Game {
         H.center('HIDE!', `Hunters are released in ${PHASE_TIME.hide} seconds`, 'prop', 2.4);
         if (!Profile.tutorialDone.prop) { Profile.tutorialDone.prop = true; saveProfile(); H.help('<b>You are a PROP.</b> Look at an object and press <kbd>E</kbd> (or click) to become it. Blend in, then stay still!<br><kbd>R</kbd> lock rotation · <kbd>F</kbd> taunt for points · <kbd>G</kbd> decoy', 12); }
       } else if (M.team === TEAM.HUNTER) {
-        if (!Profile.tutorialDone.hunter) { Profile.tutorialDone.hunter = true; saveProfile(); H.help('<b>You are a HUNTER.</b> Find props that look out of place and shoot them.<br>Shooting normal objects costs health — hitting props heals you. <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> weapons · <kbd>G</kbd> bug bomb · <kbd>R</kbd> reload', 12); }
+        if (this._inLocker()) H.center('READY ROOM', 'Gear up! Customize at the racks <kbd>C</kbd> · practise on the range', 'hunter', 2.6);
+        if (!Profile.tutorialDone.hunter) { Profile.tutorialDone.hunter = true; saveProfile(); H.help('<b>You are a HUNTER.</b> Wait in the Ready Room while the props hide: try on suits, hats and gun paints (<kbd>C</kbd>) and warm up on the range.<br>Then find props that look out of place and shoot them. Missing costs health — hits heal you.<br><kbd>1</kbd>-<kbd>4</kbd> weapons · <kbd>R</kbd> reload · <kbd>F</kbd> spin · <kbd>V</kbd> inspect · <kbd>G</kbd> bug bomb', 14); }
       }
     }
     if (ph === 'hunt') {
@@ -504,14 +563,14 @@ export class Game {
   _entVisual(e) {
     let key = null;
     if (e.alive && e.id !== this.myId && e.team !== TEAM.SPEC) {
-      if (e.team === TEAM.HUNTER) { const c = (this.roster.get(e.id) || {}).cos || {}; key = 'h' + (c.skin || 0) + '_' + (c.hat || 0); }
+      if (e.team === TEAM.HUNTER) { const c = (this.roster.get(e.id) || {}).cos || {}; key = 'h' + (c.skin || 0) + '_' + (c.hat || 0) + '_' + (c.gun || 0); }
       else if (e.dis) key = 'p' + e.dis;
     }
     if (key === e.vkey) return;
     if (e.obj) e.obj.removeFromParent();
     e.obj = null; e.model = null; e.vkey = key;
     if (!key) return;
-    if (key[0] === 'h') { const c = (this.roster.get(e.id) || {}).cos || {}; const m = new HunterModel(c.skin || 0, c.hat || 0); e.obj = m; e.model = m; m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); }
+    if (key[0] === 'h') { const c = (this.roster.get(e.id) || {}).cos || {}; const m = new HunterModel(c.skin || 0, c.hat || 0, c.gun || 0); e.obj = m; e.model = m; m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); }
     else e.obj = this._propObject(e.dis);
     const last = e.buf[e.buf.length - 1]; if (last) e.obj.position.set(last.x, last.y, last.z);
     this.wv.scene.add(e.obj);
@@ -540,7 +599,7 @@ export class Game {
       if (e.team === TEAM.HUNTER) {
         o.rotation.y = s.yaw;
         e.model.setWeapon(WIDX[e.wi] || 'smg');
-        e.model.update(dt, e.spd, onGround, s.pitch);
+        e.model.update(dt, e.spd, onGround, s.pitch, !!(e.fl & F.RELOAD));
         if (onGround && dist < 1) { e.stepAcc += dist; if (e.stepAcc > 1.9) { e.stepAcc = 0; sfx('step', o.position, 0.55); } }
       } else {
         o.rotation.y = s.yaw;
@@ -584,8 +643,9 @@ export class Game {
   // ------------------------------------------------------------------ local player
   _frozen() {
     const M = this.me;
-    return this.phase === 'load' || (this.phase === 'hide' && M.team === TEAM.HUNTER);
+    return this.phase === 'load' || (this.phase === 'hide' && M.team === TEAM.HUNTER && !this._inLocker()) || !!this.dress;
   }
+  _inLocker() { return !!(this.me.fl & F.LOCKER) && !!this.locker; }
   _updateLocal(dt, ctl) {
     const M = this.me, inp = this.input, S = Profile.settings;
     const look = inp.look();
@@ -636,30 +696,72 @@ export class Game {
     if (ny < box.y - 0.3) sfx('thunk', box, 0.5);
   }
   _hunterActions(dt, ctl) {
-    const inp = this.input, M = this.me, W = WEAPONS[this.weapon];
-    this.ads += ((ctl && inp.m2 && this.weapon !== 'wrench' ? 1 : 0) - this.ads) * Math.min(1, dt * 12);
+    const inp = this.input, M = this.me, W = WEAPONS[this.weapon], FE = FEEL[this.weapon];
+    const practice = this.phase === 'hide' && this._inLocker();
+    const live = this.phase === 'hunt' || practice;
+    this.ads += ((ctl && inp.m2 && this.weapon !== 'wrench' && live && !this.dress && !this.vm.busy ? 1 : 0) - this.ads) * Math.min(1, dt * 12);
+    // bloom recovers while you're not shooting
+    if (this.now - this.lastShotT > 0.12) this.bloom = Math.max(1, this.bloom - dt * FE.recover);
+    if (this.dress) { this._dressActions(dt, ctl); return; }
     if (!ctl || this.phase === 'vote' || this.phase === 'end') return;
+    const ready = (this.phase === 'hide' || this.phase === 'load') && this._inLocker();
     let sw = null;
-    if (inp.hit('Digit1')) sw = 'smg'; if (inp.hit('Digit2')) sw = 'shotgun'; if (inp.hit('Digit3')) sw = 'wrench';
+    WORDER.forEach((w, i) => { if (inp.hit('Digit' + (i + 1))) sw = w; });
     if (inp.hit('KeyQ')) sw = this.lastWeapon;
-    if (inp.wheel) sw = WORDER[(WORDER.indexOf(this.weapon) + (inp.wheel > 0 ? 1 : 2)) % 3];
-    if (sw && sw !== this.weapon) { this.lastWeapon = this.weapon; this.weapon = sw; this.weaponSwitchT = this.now; this.net.send({ t: 'weapon', w: sw }); this.fireReady = Math.max(this.fireReady, this.now + 0.3); this.ammoPred = null; sfx('ui', null, 0.6); }
-    if (this.phase !== 'hunt') return;
+    if (inp.wheel) sw = WORDER[(WORDER.indexOf(this.weapon) + (inp.wheel > 0 ? 1 : WORDER.length - 1)) % WORDER.length];
+    if (sw && sw !== this.weapon) {
+      this.lastWeapon = this.weapon; this.weapon = sw; this.weaponSwitchT = this.now; this.net.send({ t: 'weapon', w: sw });
+      this.fireReady = Math.max(this.fireReady, this.now + 0.35); this.ammoPred = null; this.burst = 0; this.spinQ = -1;
+    }
+    // the ready room: walk up to a rack (or press C anywhere) to try on gear
+    if (ready) {
+      const st = this.locker.stationAt(this.body.x, this.body.z);
+      this.hud.prompt(st ? `<kbd>E</kbd> ${esc(st.label)} · <b>customize</b>` : null);
+      if ((st && inp.hit('KeyE')) || inp.hit('KeyC')) { this._openDress(st ? st.k : 'skin'); return; }
+    }
+    if (!live) return;
+    // flourishes: F spins the gun, V inspects it (others see it too)
+    if (inp.hit('KeyF')) this._emote(0);
+    if (inp.hit('KeyV')) this._emote(1);
     const ammo = this._ammo();
-    if (inp.hit('KeyR') && W.mag && ammo < W.mag) { this.net.send({ t: 'reload' }); this.reloadPred = this.now + 0.3; sfx('reload'); }
-    if (inp.hit('KeyG') && M.n > 0) this._throwNade();
+    if (inp.hit('KeyR') && W.mag && ammo < W.mag && !this._reloading()) { this.net.send({ t: 'reload' }); this.reloadPred = this.now + 0.3; this.vm.reload(); }
+    if (inp.hit('KeyG') && M.n > 0 && !practice) this._throwNade();
     // several shots per frame are allowed so the fire rate holds up even at low frame rates
     for (let k = 0; k < 3 && inp.m0 && this.now >= this.fireReady && this.me.alive; k++) { this._fire(); if (WEAPONS[this.weapon].id !== 'smg') break; }
+    // show-off spin once a burst ends (or right after a find); shooting again cancels it instantly
+    if (!inp.m0 && this.burst > 0 && this.now - this.lastShotT > (this.weapon === 'revolver' ? 0.32 : 0.5)) {
+      if (this.burst >= FE.spinAfter && this.spinQ < 0) this.spinQ = this.now;
+      this.burst = 0;
+    }
+    if (this.spinQ >= 0 && this.now >= this.spinQ && !inp.m0 && this.ads < 0.3) {
+      if (!this._reloading() && this.now - this.lastShotT > 0.25) this._emote(0);
+      this.spinQ = -1;
+    }
+  }
+  _emote(e) {
+    const ok = e === 0 ? this.vm.spin() : this.vm.inspect();
+    if (!ok) return;
+    if (this.meHunter) this.meHunter.emote(e);
+    if (this.net) this.net.send({ t: 'emo', e });
   }
   _ammo() { if (this.ammoPred !== null && this.now - this.lastFireT < 0.35) return this.ammoPred; return this.me.a; }
   _reloading() { return !!(this.me.fl & F.RELOAD) || this.now < this.reloadPred; }
+  _spreadK() {
+    // one number for every spread modifier, sent to the room so both sides roll identical pellets
+    const b = this.body, mv = Math.min(1, Math.hypot(b.vx, b.vz) / 5);
+    return clamp(this.bloom * (1 + mv * 0.45) * (this.ads > 0.5 ? 0.55 : 1), 0.6, BLOOM_MAX);
+  }
   _fire() {
-    const W = WEAPONS[this.weapon], M = this.me;
+    const W = WEAPONS[this.weapon], M = this.me, FE = FEEL[W.id];
     const ammo = this._ammo();
     if (W.mag) {
-      if (ammo <= 0) { if (this.now - (this.emptyT || 0) > 0.4) { sfx('empty'); this.emptyT = this.now; this.net.send({ t: 'reload' }); this.reloadPred = this.now + 0.3; sfx('reload', null, 0.8); } this.fireReady = this.now + 0.25; return; }
+      if (ammo <= 0) {
+        if (this.now - (this.emptyT || 0) > 0.4) { sfx('dryfire'); this.emptyT = this.now; if (!this._reloading()) { this.net.send({ t: 'reload' }); this.reloadPred = this.now + 0.3; this.vm.reload(); } }
+        this.fireReady = this.now + 0.25; return;
+      }
       if (this._reloading() && !W.shellReload) return;
     }
+    if (this.vm.busy && this.vm.act && this.vm.act.k === 'draw' && this.vm.act.t < 0.2) return;
     this.fireReady = (this.now - this.fireReady < 0.1 ? this.fireReady : this.now) + W.rate;
     if (W.mag) { this.ammoPred = ammo - 1; this.lastFireT = this.now; }
     const cam = this.camera;
@@ -667,24 +769,130 @@ export class Game {
     cam.getWorldDirection(_fwd);
     const d = [_fwd.x, _fwd.y, _fwd.z];
     const s = (Math.random() * 2147483647) | 0;
-    this.net.send({ t: 'fire', w: W.id, o, d, s });
+    const bk = this._spreadK();
+    this.net.send({ t: 'fire', w: W.id, o, d, s, b: Math.round(bk * 1000) / 1000 });
     // local prediction of the exact same pellet spread the server will use
     const rng = mulberry32((s | 0) ^ (this.myId * 7919));
-    this.vm.fire();
-    const muzzle = this.vm.muzzleWorld(_v2);
+    this.vm.fire(); this.vm.updateMatrixWorld(true);
+    if (this.meHunter) this.meHunter.fire(W.id);
+    let muzzle = this.vm.muzzleWorld(_v2);
+    // the gun is drawn tiny and close to the eye: trace from where its muzzle *appears* to be at full scale
+    if (muzzle) muzzle = new THREE.Vector3().subVectors(muzzle, cam.position).divideScalar(VS).add(cam.position);
+    const practice = this.phase === 'hide' && this._inLocker();
     for (let i = 0; i < W.pellets; i++) {
-      const sp = W.spread * (i === 0 && W.pellets > 1 ? 0.35 : 1) * (this.body.onGround ? 1 : 1.6) * (this.ads > 0.5 ? 0.6 : 1);
+      const sp = W.spread * (i === 0 && W.pellets > 1 ? 0.35 : 1) * (this.body.onGround ? 1 : 1.6) * bk;
       const dir = spreadDir(d, sp, rng);
       const h = this._trace(o, dir, W.range);
+      if (practice && this._rangeHit(o, dir, h.t, true)) continue;
       if (muzzle && W.id !== 'wrench') this.fx.tracer(muzzle.clone(), new THREE.Vector3(h.x, h.y, h.z));
       if (h.kind) this._impact(h.x, h.y, h.z, h.kind === 's' ? 0 : h.kind === 'p' ? 1 : h.kind === 'pl' ? 2 : 3, h.nx, h.ny, h.nz, W.id, true, true);
     }
     if (W.id === 'wrench') sfx('swing');
-    else { sfx(W.id); if (muzzle) this.fx.flash(muzzle.x, muzzle.y, muzzle.z, 0.55); }
-    if (W.id === 'shotgun') setTimeout(() => sfx('pump', null, 0.8), 380);
-    this.recoil += W.id === 'shotgun' ? 0.055 : W.id === 'smg' ? 0.011 : 0.0;
-    this.yaw += (Math.random() - 0.5) * (W.id === 'smg' ? 0.004 : 0.01);
-    if (this.fx) this.fx.shake += W.id === 'shotgun' ? 0.22 : 0.03;
+    else { sfx(W.id); if (muzzle) this.fx.flash(muzzle.x, muzzle.y, muzzle.z, W.id === 'shotgun' ? 0.8 : 0.55); }
+    if (W.id === 'revolver') sfx('hammer', null, 0.6);
+    // recoil: SMG climbs and wanders in a learnable pattern, the big guns punch
+    const n = this.burst;
+    this.recoil += FE.kick * (W.id === 'smg' ? 1 + Math.min(n, 8) * 0.12 : 1);
+    this.yaw += W.id === 'smg' ? Math.sin(n * 0.75 + 0.6) * FE.yawK * Math.min(1, n / 3) : (Math.random() - 0.5) * FE.yawK;
+    this.bloom = Math.min(BLOOM_MAX, this.bloom + FE.bloom);
+    this.fovKick += FE.fovKick || 0;
+    this.burst++; this.lastShotT = this.now; this.spinQ = -1;
+    if (this.fx) this.fx.shake += FE.shake;
+  }
+  // a spent casing in the world too: it drops by your feet and rattles on the floor
+  _worldCasing(k) {
+    const cam = this.camera, b = this.body;
+    _fwd.set(0, 0, -1).applyQuaternion(cam.quaternion); const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
+    const x = cam.position.x + rx * 0.28 + _fwd.x * 0.12, y = cam.position.y - 0.38, z = cam.position.z + rz * 0.28 + _fwd.z * 0.12;
+    const sp = k === 'shell' ? 1.3 : 1.8;
+    const floor = b.onGround ? b.y : this.world.groundHeight(x, y, z, 0.01);
+    this.fx.casing(k, x, y, z, rx * sp + b.vx * 0.8 + (Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.6, rz * sp + b.vz * 0.8 + (Math.random() - 0.5) * 0.4, floor > -1e8 ? floor : b.y);
+  }
+  _makeVM(skin, finish) {
+    if (this.vm) this.camera.remove(this.vm);
+    const vm = new ViewModel(skin, finish); vm.visible = false; this.camera.add(vm);
+    vm.onEvent = (n, a) => {
+      if (n === 'eject') { this._worldCasing(a); return; }
+      if (n === 'eject6') { for (let i = 0; i < 6; i++) setTimeout(() => this.fx && this.wv && this._worldCasing('brass'), i * 30); sfx('magout', null, 0.5); return; }
+      if (n === 'pump') { sfx('pump', null, 0.8); return; }
+      sfx(n, null, n === 'whoosh' ? 0.8 : 0.75);
+    };
+    if (this.weapon) vm.setWeapon(this.weapon, true);
+    return vm;
+  }
+  // ------------------------------------------------------------------ ready room: customizing
+  _openDress(cat) {
+    if (this.dress) return;
+    const c = Math.max(0, DRESS_CATS.findIndex((x) => x.k === (cat === 'suit' ? 'skin' : cat)));
+    // face the room's open middle so the camera never ends up inside a wall
+    const L = this.map.locker, b = this.body;
+    const cx = L.ox + 7.5, cz = (L.z0 + L.z1) / 2;
+    const face = Math.atan2(-(cx - b.x), -(cz - b.z));
+    this.dress = { cat: c, idx: { skin: Profile.skin, hat: Profile.hat, gun: Profile.gun }, face, orbit: 0.35, t: 0, camD: null };
+    this.ads = 0; this.hud.prompt(null); sfx('equip');
+  }
+  _closeDress(silent) {
+    if (!this.dress) return;
+    this.dress = null; this.hud.dressing(null);
+    if (!silent) sfx('ui');
+  }
+  _dressItems(k) {
+    const P = Profile, eq = P[k];
+    if (k === 'skin') return SKINS.map((x, i) => ({ name: x.name, sw: [x.suit, x.acc], own: owns(k, i), eq: eq === i, price: price(k, i) }));
+    if (k === 'hat') return HATS.map((x, i) => ({ name: x, icon: HAT_ICON[i] || '🎩', own: owns(k, i), eq: eq === i, price: price(k, i) }));
+    return FINISHES.map((x, i) => ({ name: x.name, sw: x.sw, own: owns(k, i), eq: eq === i, price: price(k, i) }));
+  }
+  _dressActions(dt, ctl) {
+    const D = this.dress, inp = this.input;
+    D.t += dt;
+    if ((this.phase !== 'hide' && this.phase !== 'load') || !this._inLocker() || !this.me.alive) { this._closeDress(true); return; }
+    const cat = DRESS_CATS[D.cat], k = cat.k, n = k === 'skin' ? SKINS.length : k === 'hat' ? HATS.length : FINISHES.length;
+    if (ctl) {
+      const lk = this.lookD || { x: 0 };
+      D.orbit = clamp(D.orbit - lk.x * 0.004, -2.4, 2.4);
+      let step = 0;
+      if (inp.hit('KeyA') || inp.hit('ArrowLeft')) step = -1;
+      if (inp.hit('KeyD') || inp.hit('ArrowRight')) step = 1;
+      if (inp.wheel) step = inp.wheel > 0 ? 1 : -1;
+      if (step) { D.idx[k] = (D.idx[k] + step + n) % n; sfx('ui', null, 0.7); if (this.meHunter) this.meHunter.emote(k === 'gun' ? 1 : k === 'skin' ? 2 : 3); }
+      if (inp.hit('KeyW') || inp.hit('ArrowUp')) { D.cat = (D.cat + 2) % 3; D.camD = null; sfx('ui'); }
+      if (inp.hit('KeyS') || inp.hit('ArrowDown') || inp.hit('Tab')) { D.cat = (D.cat + 1) % 3; D.camD = null; sfx('ui'); }
+      if (inp.hit('Space') || inp.hit('Enter') || inp.m0hit) {
+        const i = D.idx[k];
+        if (Profile[k] === i) sfx('ui');
+        else if (buy(k, i)) {
+          sfx('coin'); sfx('equip');
+          this.hud.toast(`Equipped <b>${esc(this._dressItems(k)[i].name)}</b>`, 'xp');
+          this.setCosmetics();
+          if (this.fx) { const b = this.body; this.fx.confetti(b.x, b.y + 1.6, b.z, 26); }
+          if (this.meHunter) this.meHunter.emote(2);
+        } else { sfx('penalty'); this.hud.toast(`Not enough coins · play rounds to earn more`, 'bad'); }
+      }
+      if (inp.hit('KeyC') || inp.hit('KeyE') || inp.hit('Escape')) { this._closeDress(); return; }
+    }
+    this.hud.dressing({ cats: DRESS_CATS, cat: D.cat, items: this._dressItems(k), idx: D.idx[k], coins: Profile.coins });
+  }
+  // the local hunter's own third-person body: shown in the ready-room mirror and while customizing
+  _updateMeHunter(dt) {
+    const M = this.me, show = M.alive && M.team === TEAM.HUNTER && this._inLocker();
+    if (!show) { if (this.meHunter) { this.meHunter.removeFromParent(); this.meHunter = null; this.meHunterKey = null; } return; }
+    const D = this.dress, sk = D ? D.idx.skin : Profile.skin, ht = D ? D.idx.hat : Profile.hat, gn = D ? D.idx.gun : Profile.gun;
+    const key = sk + '_' + ht;
+    if (key !== this.meHunterKey) {
+      const old = this.meHunter;
+      this.meHunter = new HunterModel(sk, ht, gn); this.meHunterKey = key;
+      this.meHunter.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      if (old) { this.meHunter.act = old.act; old.removeFromParent(); }
+      this.wv.scene.add(this.meHunter);
+      if (this.fx && D) { const b = this.body; this.fx.puff(b.x, b.y + 1, b.z, 6, '#ffffff', { size: 0.35, life: 0.5, spread: 0.5 }); }
+    }
+    const h = this.meHunter, b = this.body;
+    h.setFinish(gn);
+    if (this.locker) this.locker.setFinish(gn);
+    h.setWeapon(this.weapon);
+    h.position.set(b.x, b.y, b.z); h.rotation.y = D ? D.face : this.yaw;
+    h.update(dt, D ? 0 : Math.hypot(b.vx, b.vz), b.onGround, D ? (D.cat === 2 ? 0.05 : -0.45) : this.pitch, this._reloading());
+    h.visible = !!D;
   }
   _trace(o, d, range) {
     const wh = this.world.raycast(o[0], o[1], o[2], d[0], d[1], d[2], range, {});
@@ -798,11 +1006,24 @@ export class Game {
       this.recoil = Math.max(0, this.recoil - dt * (0.25 + this.recoil * 6));
       cam.position.set(b.x, this.eyeY - this.landKick * 0.08, b.z);
       cam.rotation.set(this.pitch + this.recoil, this.yaw, 0);
-      this.vm.visible = true;
+      this.vm.visible = !this.dress;
       this.vm.setWeapon(this.weapon);
       const hs = Math.hypot(b.vx, b.vz);
-      this.vm.update(dt, hs, this.lookD || { x: 0, y: 0 }, b.onGround, this._reloading() && WEAPONS[this.weapon].mag > 0);
-      fov = S.fov * (1 - this.ads * 0.28);
+      this.vm.update(dt, hs, this.lookD || { x: 0, y: 0 }, b.onGround, this._reloading() && WEAPONS[this.weapon].mag > 0, this.ads);
+      this.fovKick = Math.max(0, this.fovKick - dt * 22);
+      fov = S.fov * (1 - this.ads * (this.weapon === 'revolver' ? 0.22 : 0.28)) + this.fovKick;
+      if (this.dress && this.meHunter) {
+        // customizing: orbit camera framing the part being changed
+        const D = this.dress, f = DRESS_CATS[D.cat].focus, a = D.face + D.orbit;
+        const tx = b.x + Math.cos(D.face) * f.x, ty = b.y + f.y, tz = b.z - Math.sin(D.face) * f.x;
+        const dx = -Math.sin(a), dz = -Math.cos(a), dy = 0.12;
+        const hit = this.world.raycast(tx, ty, tz, dx, dy, dz, f.d + 0.3, {});
+        const d = hit ? Math.max(0.5, hit.t - 0.25) : f.d;
+        D.camD = D.camD === null ? d : D.camD + (d - D.camD) * Math.min(1, dt * 6);
+        cam.position.set(tx + dx * D.camD, ty + dy * D.camD, tz + dz * D.camD);
+        cam.lookAt(tx, ty, tz);
+        fov = 50;
+      }
     } else if (M.alive && M.team === TEAM.PROP) {
       const s = this.meSize || [0.5, 0.5, 0.5];
       const ph = Math.max(0.35, s[1] * 0.85);
@@ -849,7 +1070,10 @@ export class Game {
     const W = WEAPONS[this.weapon];
     H.setMe({ team: M.team, hp: M.hp, maxHp: M.mx, disguise: M.dis ? propName(M.dis) : '', weapon: this.weapon, ammo: this._ammo(), mag: W.mag, wname: W.name, nades: M.n, decoys: M.dc, tauntCd: M.tc, lock: this.lock, alive: M.alive, reloading: this._reloading(), lobby: ph === 'lobby' });
     H.lobby(ph === 'lobby' && !this.attract, this.tl, humans, this.ents.size, !!(this.net && this.net.offline) && !this.input.isTouch);
-    const blind = M.alive && M.team === TEAM.HUNTER && (ph === 'hide' || ph === 'load');
+    const inL = M.alive && M.team === TEAM.HUNTER && this._inLocker() && (ph === 'hide' || ph === 'load');
+    const blind = M.alive && M.team === TEAM.HUNTER && (ph === 'hide' || ph === 'load') && !inL;
+    H.locker(inL && !this.attract ? { secs: Math.max(0, Math.ceil(ph === 'load' ? this.tl + PHASE_TIME.hide : this.tl)), score: this.locker.score, best: this.rangeBest > this.locker.score ? this.rangeBest : 0 } : null);
+    if (inL && ph === 'hide') { const sec = Math.ceil(this.tl); if (sec !== this.lastAlarm && sec <= 3 && sec > 0) { this.lastAlarm = sec; sfx('alarm', null, 0.8); } }
     H.blind(blind && !this.attract, ph === 'load' ? this.tl + PHASE_TIME.hide : this.tl);
     this.R.grade.blind += ((blind ? 1 : 0) - this.R.grade.blind) * Math.min(1, dt * 6);
     // countdown beeps
@@ -867,12 +1091,13 @@ export class Game {
     }
     // crosshair
     const mode = !M.alive || M.team === TEAM.SPEC || ph === 'end' || ph === 'vote' || this._frozen() ? 'none' : M.team === TEAM.PROP ? (this.target && this.target.type !== M.dis ? 'target' : 'prop') : '';
-    const sp = M.team === TEAM.HUNTER ? W.spread * (this.body.onGround ? 1 : 1.6) * (1 - this.ads * 0.4) + Math.min(0.03, Math.hypot(this.body.vx, this.body.vz) * 0.002) : 0;
-    H.crosshair(sp, mode);
+    const sp = M.team === TEAM.HUNTER ? W.spread * (this.body.onGround ? 1 : 1.6) * this._spreadK() : 0;
+    H.crosshair(sp, this.ads > 0.6 && this.weapon !== 'shotgun' ? 'none' : mode);
     H.lockHint(!this.input.locked && !this.menuOpen() && !this.attract);
     H.scoreboard(this.input.down('Tab') && !this.attract, [...this.roster.values()].map((r) => { const e = this.ents.get(r.id); return { ...r, alive: e ? e.alive : r.alive, team: e ? e.team : r.team }; }), this.myId, this.mapName || '');
     H.spectate(!this.attract && (!M.alive || M.team === TEAM.SPEC) && this.specId && this.now - this.deathT > 2.2 ? this.nameOf(this.specId) : null);
-    if (M.team !== TEAM.PROP || !M.alive) { H.prompt(null); if (this.tauntOpen) { this.tauntOpen = false; H.tauntMenu(false); } }
+    if ((M.team !== TEAM.PROP && !inL) || !M.alive || this.dress) { H.prompt(null); }
+    if ((M.team !== TEAM.PROP || !M.alive) && this.tauntOpen) { this.tauntOpen = false; H.tauntMenu(false); }
     this._updateTags();
     H.update(dt);
   }
@@ -919,8 +1144,8 @@ export class Game {
   // ------------------------------------------------------------------ settings / cosmetics
   setCosmetics() {
     const c = cosmetics();
-    this.camera.remove(this.vm);
-    this.vm = new ViewModel(c.skin); this.vm.visible = false; this.camera.add(this.vm);
+    this.vm = this._makeVM(c.skin, c.gun);
+    if (this.locker) this.locker.setFinish(c.gun);
     if (this.net) this.net.send({ t: 'cos', c });
   }
   setName(n) { if (this.net) this.net.send({ t: 'name', n }); }
@@ -937,7 +1162,9 @@ export class Game {
     this._updateMeVisual(dt);
     this._updateEnts(dt);
     this._updateNades(dt);
+    this._updateMeHunter(dt);
     this._updateCamera(dt);
+    if (this.locker) this.locker.update(dt, this.phase, this.tl, this.camera);
     if (!this.attract) this._updateHUD(dt); else this.hud.update(dt);
     if (!this.attract) this._sendState(dt);
     // decoys gently bob so they read as "alive" (only very slightly)
@@ -952,6 +1179,7 @@ export class Game {
       this.flashK = Math.max(0, this.flashK - dt * 2.2);
       g.flash = this.flashK > 0 ? this.flashK * 0.55 * (0.6 + 0.4 * Math.sin(this.flashK * 40)) : 0;
     } else g.flash = 0;
+    if (this.relFlash > 0) { this.relFlash = Math.max(0, this.relFlash - dt * 1.6); g.flash = Math.max(g.flash, this.relFlash * this.relFlash * 0.9); }
     g.desat += ((!this.attract && !this.me.alive && this.phase !== 'lobby' ? 0.35 : 0) - g.desat) * Math.min(1, dt * 3);
     this.wv.update(this.camera, dt, time);
     this.fx.update(dt, this.camera);

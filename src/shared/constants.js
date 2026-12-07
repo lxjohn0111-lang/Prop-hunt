@@ -28,8 +28,14 @@ export const PHYS = {
 export const WEAPONS = {
   smg:     { id: 'smg', name: 'Pest-o-Matic', slot: 1, dmg: 9, rate: 0.085, mag: 30, reload: 1.6, spread: 0.018, pellets: 1, range: 60, penalty: 2 },
   shotgun: { id: 'shotgun', name: 'Scatterblaster', slot: 2, dmg: 11, rate: 0.85, mag: 6, reload: 0.5, spread: 0.075, pellets: 8, range: 30, penalty: 6, shellReload: true },
-  wrench:  { id: 'wrench', name: 'Big Wrench', slot: 3, dmg: 40, rate: 0.55, mag: 0, reload: 0, spread: 0, pellets: 1, range: 2.2, penalty: 4 },
+  revolver: { id: 'revolver', name: 'Lucky Six', slot: 3, dmg: 38, rate: 0.36, mag: 6, reload: 1.9, spread: 0.0035, pellets: 1, range: 80, penalty: 5 },
+  wrench:  { id: 'wrench', name: 'Big Wrench', slot: 4, dmg: 40, rate: 0.55, mag: 0, reload: 0, spread: 0, pellets: 1, range: 2.2, penalty: 4 },
 };
+// weapon order (slot keys 1-4, snapshot index = position + 1)
+export const WLIST = ['smg', 'shotgun', 'revolver', 'wrench'];
+export const fullAmmo = () => ({ smg: WEAPONS.smg.mag, shotgun: WEAPONS.shotgun.mag, revolver: WEAPONS.revolver.mag });
+// automatic weapons bloom while the trigger is held; the client tells the room how far (clamped there)
+export const BLOOM_MAX = 2.4;
 export const GRENADE = { count: 2, fuse: 1.8, radius: 4.2, dmg: 90, speed: 13 };
 
 export const HUNTER_HP = 100;

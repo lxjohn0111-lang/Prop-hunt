@@ -22,7 +22,7 @@ export class Bot {
     this.ref = null; this.spot = null; this.alarm = 0; this.nextTaunt = 6 + this.room.rng() * 18;
     this.sus = new Map(); this.target = null; this.lastSeen = null; this.lostT = 0; this.percT = 0;
     this.aimYaw = this.p.yaw; this.aimPitch = 0; this.react = 0; this.testShots = 0; this.scanT = 0; this.wantJump = false; this.repath = 0;
-    this.burst = 0; this.nadeCd = 6;
+    this.burst = 0; this.nadeCd = 6; this.lk = null; this.likesRevolver = this.room.rng() < 0.5;
   }
   get rng() { return this.room.rng; }
 
@@ -44,7 +44,7 @@ export class Bot {
     this.t += dt;
     if (R.phase === 'lobby') this._lobby(dt);
     else if (R.phase === 'load' || R.phase === 'end' || R.phase === 'vote') { /* idle */ }
-    else if (p.team === TEAM.HUNTER) { if (R.phase === 'hunt') this._hunter(dt); else this._look(dt, p.yaw + Math.sin(this.t * 0.7) * 0.01, -0.2); }
+    else if (p.team === TEAM.HUNTER) { if (R.phase === 'hunt') this._hunter(dt); else if (p.inLocker && R.phase === 'hide') this._locker(dt); else this._look(dt, p.yaw + Math.sin(this.t * 0.7) * 0.01, -0.2); }
     else if (p.team === TEAM.PROP) this._prop(dt);
     this._move(dt);
   }
@@ -300,7 +300,7 @@ export class Bot {
     const wob = (1 - this.skill) * 0.08;
     this._look(dt, wantYaw + Math.sin(this.t * 3.1) * wob, wantPitch + Math.cos(this.t * 2.7) * wob * 0.6, 5 + this.skill * 7);
     // weapon choice
-    const wantW = d < 5.5 ? 'shotgun' : 'smg';
+    const wantW = d < 5.5 ? 'shotgun' : d > 12 && this.likesRevolver ? 'revolver' : 'smg';
     if (d < 1.8) p.weapon = 'wrench'; else if (p.weapon !== wantW && p.reloadT <= 0) p.weapon = wantW;
     // movement: close in to mid range
     if (d > 7 && (!this.path || this.repath <= 0)) { this._go(q.x, q.y, q.z); this.repath = 1.0; }
@@ -320,6 +320,40 @@ export class Bot {
       this.nadeCd = 10;
       const sp = Math.min(13, 6 + d * 0.6), cp = Math.cos(wantPitch + 0.35);
       R._onNade(p, { o: e, v: [-Math.sin(wantYaw) * cp * sp, Math.sin(wantPitch + 0.35) * sp, -Math.cos(wantYaw) * cp * sp] });
+    }
+  }
+  // ---------------------------------------------------------------- locker room: wander, gear up, practise on the range, show off
+  _locker(dt) {
+    const R = this.room, p = this.p, L = R.map.locker, rng = this.rng;
+    const S = this.lk || (this.lk = { mode: 'walk', goal: null, wait: 0.5 + rng() * 2, shots: 0, tgt: 0, cd: 0 });
+    S.wait -= dt; S.cd -= dt;
+    if (S.mode === 'walk') {
+      if (S.goal) {
+        const dx = S.goal[0] - p.x, dz = S.goal[2] - p.z, d = Math.hypot(dx, dz);
+        if (d < 0.4 || S.wait < -6) { S.goal = null; S.wait = 0.8 + rng() * 2.5; if (rng() < 0.35) R.handle(p.id, { t: 'emo', e: Math.floor(rng() * 4) }); }
+        else { this.speed = PHYS.hunterSpeed * 0.55; this.wish = [dx / d, dz / d]; this._faceMove(dt, 6); const moved = Math.hypot(p.x - this.lastX, p.z - this.lastZ); this.lastX = p.x; this.lastZ = p.z; if (moved < 0.2 * dt && S.wait < -1) S.goal = null; }
+      } else if (S.wait <= 0) {
+        if (rng() < 0.45) { S.mode = 'range'; S.goal = [L.range[0] + (rng() - 0.5) * 0.4, 0, L.range[2] + (rng() - 0.5) * 4]; S.wait = 0; }
+        else { S.goal = L.points[Math.floor(rng() * L.points.length)]; S.wait = 0; }
+        if (rng() < 0.3) p.weapon = ['smg', 'shotgun', 'revolver'][Math.floor(rng() * 3)];
+      } else this._look(dt, p.yaw + Math.sin(this.t * 0.9) * 0.4 * dt, -0.05, 3);
+    } else if (S.mode === 'range') {
+      const dx = S.goal[0] - p.x, dz = S.goal[2] - p.z, d = Math.hypot(dx, dz);
+      if (d > 0.35 && S.wait > -5) { this.speed = PHYS.hunterSpeed * 0.6; this.wish = [dx / d, dz / d]; this._faceMove(dt, 6); return; }
+      if (S.shots <= 0 && S.cd <= 0) { S.shots = 4 + Math.floor(rng() * 10); S.tgt = Math.floor(rng() * L.targets.length); }
+      const tg = L.targets[S.tgt], e = this._eye();
+      const tx = tg[0] - e[0], ty = 1.25 - e[1], tz = tg[1] - e[2], td = Math.hypot(tx, tz);
+      const wy = Math.atan2(-tx, -tz), wpch = Math.atan2(ty, td);
+      const wob = (1 - this.skill) * 0.03;
+      this._look(dt, wy + Math.sin(this.t * 2.3) * wob, wpch + Math.cos(this.t * 1.9) * wob, 6);
+      const W = WEAPONS[p.weapon];
+      if (W.mag && p.ammo[p.weapon] <= 0) R._startReload(p);
+      if (S.shots > 0 && R.time >= p.fireT && p.reloadT <= 0 && Math.abs(angDiff(p.yaw, wy)) < 0.08) {
+        const cp = Math.cos(p.pitch);
+        R._onFire(p, { w: p.weapon, o: e, d: [-Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp], s: (Math.random() * 1e9) | 0 });
+        if (--S.shots <= 0) { S.cd = 0.6 + rng() * 1.2; if (rng() < 0.5) R.handle(p.id, { t: 'emo', e: Math.floor(rng() * 4) }); if (rng() < 0.3) { S.mode = 'walk'; S.goal = null; S.wait = 0.5 + rng(); } }
+        if (p.weapon === 'smg' && rng() < 0.08) S.tgt = Math.floor(rng() * L.targets.length);
+      }
     }
   }
   _pickTestTarget() {

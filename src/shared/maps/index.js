@@ -1,5 +1,6 @@
 // Map registry. buildMap(id) -> finished MapKit (deterministic: same on server and client)
 import { MapKit } from './mapkit.js';
+import { addLocker } from './locker.js';
 import office from './office.js';
 import house from './house.js';
 import market from './market.js';
@@ -25,6 +26,7 @@ export function buildMap(id) {
   if (!def) throw new Error('unknown map ' + id);
   const m = new MapKit(def);
   def.build(m);
+  if (!def.lobby) addLocker(m);
   m.finish();
   cache.set(id, m);
   return m;

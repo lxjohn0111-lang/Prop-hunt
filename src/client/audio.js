@@ -116,6 +116,27 @@ const SFX = {
   decoy(d, t) { osc(d, 'sine', 600, t, 0.2, { f1: 200, vol: 0.2 }); },
   pop(d, t) { osc(d, 'sine', 900, t, 0.08, { f1: 200, vol: 0.4 }); noise(d, t, 0.1, { f: 2000, vol: 0.3 }); },
   tick(d, t) { osc(d, 'sine', 1500, t, 0.03, { vol: 0.08 }); },
+  // ---- gun handling foley
+  revolver(d, t) { noise(d, t, 0.28, { type: 'lowpass', f: 5200, f1: 400, vol: 0.85 }); osc(d, 'sine', 140, t, 0.3, { f1: 38, vol: 0.75 }); noise(d, t + 0.01, 0.5, { f: 900, f1: 300, q: 0.6, vol: 0.12, a: 0.04 }); osc(d, 'triangle', 2200, t + 0.03, 0.4, { f1: 1500, vol: 0.03 }); },
+  hammer(d, t) { noise(d, t, 0.02, { f: 4200, q: 6, vol: 0.18 }); osc(d, 'square', 1800, t, 0.015, { vol: 0.05 }); },
+  magout(d, t) { noise(d, t, 0.05, { f: 1900, q: 5, vol: 0.35 }); osc(d, 'triangle', 420, t + 0.01, 0.06, { f1: 260, vol: 0.12 }); },
+  magin(d, t) { noise(d, t, 0.03, { f: 2800, q: 6, vol: 0.4 }); noise(d, t + 0.05, 0.04, { f: 1400, q: 4, vol: 0.4 }); osc(d, 'square', 360, t + 0.05, 0.025, { vol: 0.1 }); },
+  bolt(d, t) { noise(d, t, 0.04, { f: 2200, q: 5, vol: 0.35 }); noise(d, t + 0.09, 0.05, { f: 3200, q: 6, vol: 0.45 }); osc(d, 'square', 520, t + 0.09, 0.03, { vol: 0.1 }); },
+  cylopen(d, t) { noise(d, t, 0.06, { f: 3000, q: 8, vol: 0.3 }); osc(d, 'triangle', 1500, t, 0.12, { f1: 1100, vol: 0.06 }); },
+  cylclose(d, t) { noise(d, t, 0.04, { f: 2600, q: 6, vol: 0.45 }); osc(d, 'triangle', 900, t, 0.05, { vol: 0.12 }); for (let i = 0; i < 4; i++) noise(d, t + 0.08 + i * 0.05, 0.015, { f: 5000, q: 8, vol: 0.12 }); },
+  shellin(d, t) { noise(d, t, 0.035, { f: 1700, q: 5, vol: 0.35 }); osc(d, 'triangle', 640, t + 0.01, 0.04, { f1: 420, vol: 0.1 }); },
+  whoosh(d, t) { noise(d, t, 0.32, { f: 400, f1: 2600, q: 2.5, vol: 0.22, a: 0.1 }); noise(d, t + 0.18, 0.22, { f: 2200, f1: 600, q: 2.5, vol: 0.12, a: 0.05 }); },
+  catch(d, t) { noise(d, t, 0.05, { type: 'lowpass', f: 900, vol: 0.35 }); noise(d, t, 0.02, { f: 3000, q: 4, vol: 0.12 }); },
+  draw(d, t) { noise(d, t, 0.12, { f: 1200, f1: 3400, q: 3, vol: 0.12, a: 0.04 }); noise(d, t + 0.13, 0.03, { f: 2600, q: 6, vol: 0.25 }); },
+  tink(d, t) { const f = 3200 + Math.random() * 1600; osc(d, 'sine', f, t, 0.14, { vol: 0.06 }); osc(d, 'sine', f * 1.51, t, 0.08, { vol: 0.03 }); },
+  shelltink(d, t) { osc(d, 'triangle', 700 + Math.random() * 200, t, 0.1, { vol: 0.06 }); noise(d, t, 0.03, { type: 'lowpass', f: 900, vol: 0.1 }); },
+  dryfire(d, t) { noise(d, t, 0.02, { f: 3500, q: 8, vol: 0.3 }); osc(d, 'square', 900, t, 0.02, { vol: 0.06 }); },
+  ding(d, t) { osc(d, 'triangle', NOTE(91), t, 0.35, { vol: 0.12 }); osc(d, 'sine', NOTE(98), t, 0.25, { vol: 0.06 }); },
+  bullseye(d, t) { osc(d, 'square', NOTE(84), t, 0.07, { vol: 0.08 }); osc(d, 'square', NOTE(88), t + 0.07, 0.07, { vol: 0.08 }); osc(d, 'square', NOTE(91), t + 0.14, 0.2, { vol: 0.09 }); },
+  quack(d, t) { const o = osc(d, 'sawtooth', 560, t, 0.18, { f1: 380, vol: 0.25 }); const f = A.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 3; o.disconnect(); const g = A.ctx.createGain(); g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2); o.connect(f); f.connect(g); g.connect(d); },
+  alarm(d, t) { for (let i = 0; i < 2; i++) osc(d, 'square', i ? 660 : 880, t + i * 0.18, 0.16, { vol: 0.06 }); },
+  release(d, t) { noise(d, t, 0.9, { type: 'lowpass', f: 300, f1: 2500, vol: 0.35, a: 0.2 }); osc(d, 'sawtooth', 70, t, 0.8, { f1: 140, vol: 0.18, a: 0.1 }); noise(d, t + 0.8, 0.15, { f: 1500, q: 2, vol: 0.4 }); },
+  equip(d, t) { noise(d, t, 0.06, { f: 1500, q: 3, vol: 0.25 }); osc(d, 'triangle', 660, t + 0.04, 0.08, { vol: 0.1 }); osc(d, 'triangle', 990, t + 0.1, 0.1, { vol: 0.1 }); },
 };
 export function sfx(name, pos, vol = 1) {
   if (!A.ctx || A.muted) return;

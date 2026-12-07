@@ -1,6 +1,8 @@
 // Visual effects: chunky low-poly debris/confetti/sparks (instanced), soft smoke puffs, tracers, bullet decals,
 // floating music notes for taunts and a camera-shake accumulator.
 import * as THREE from 'three';
+import { casingGeo } from './guns.js';
+import { getMaterials } from '../engine/materials.js';
 
 const MAXP = 900, MAXPUFF = 160, MAXTR = 48, MAXDEC = 160;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
@@ -52,6 +54,15 @@ export class FX {
     this.shake = 0;
     // flash light (kept in the scene permanently so shader light counts never change)
     this.flashL = new THREE.PointLight('#ffc070', 0, 9, 2); scene.add(this.flashL); this.flashT = 0;
+    // spent brass / shotgun shells that bounce on the floor and stay there for a while
+    const U = getMaterials().uber;
+    this.casM = { brass: new THREE.InstancedMesh(casingGeo('brass').geo, U, 96), shell: new THREE.InstancedMesh(casingGeo('shell').geo, U, 40) };
+    for (const k in this.casM) { const m = this.casM[k]; m.frustumCulled = false; m.count = 0; m.castShadow = false; m.receiveShadow = true; scene.add(m); }
+    this.cas = { brass: [], shell: [] }; this.onTink = null;
+  }
+  casing(k, x, y, z, vx, vy, vz, floor) {
+    const L = this.cas[k]; if (L.length >= (k === 'shell' ? 40 : 96)) L.shift();
+    L.push({ x, y, z, vx, vy, vz, floor, t: 0, rx: Math.random() * 6, ry: Math.random() * 6, rz: Math.PI / 2, wx: (Math.random() - 0.5) * 30, wy: (Math.random() - 0.5) * 20, wz: (Math.random() - 0.5) * 30, rest: false, b: 0 });
   }
   // ---------------------------------------------------------------- emitters
   debris(x, y, z, n, col, o = {}) {
@@ -161,17 +172,42 @@ export class FX {
       const a = t.a.clone().lerp(t.b, k * 0.6), b = t.a.clone().lerp(t.b, Math.min(1, 0.3 + k));
       _v.subVectors(b, a); const l = _v.length(); _v.normalize();
       _q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), _v);
-      _m.compose(a.clone().add(b).multiplyScalar(0.5), _q, _s.set(0.012, 0.012, l));
+      _m.compose(a.clone().add(b).multiplyScalar(0.5), _q, _s.set(0.009, 0.009, l));
       this.trM.setMatrixAt(n++, _m);
     }
     this.tracers = this.tracers.filter((t) => t.t < t.life);
     this.trM.count = n; this.trM.instanceMatrix.needsUpdate = true;
+    // casings
+    for (const k in this.cas) {
+      const L = this.cas[k], M = this.casM[k]; n = 0;
+      for (const c of L) {
+        c.t += dt;
+        if (!c.rest) {
+          c.vy -= 11 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
+          c.rx += c.wx * dt; c.ry += c.wy * dt; c.rz += c.wz * dt;
+          const r = k === 'shell' ? 0.011 : 0.005;
+          if (c.y < c.floor + r) {
+            c.y = c.floor + r;
+            if (c.vy < -0.7 && c.b < 3 && this.onTink) this.onTink(k, c, Math.min(1, -c.vy / 4));
+            c.vy = -c.vy * 0.38; c.vx *= 0.55; c.vz *= 0.55; c.wx *= 0.5; c.wy *= 0.6; c.wz *= 0.5; c.b++;
+            if (Math.abs(c.vy) < 0.4 || c.b > 4) { c.rest = true; c.rx = Math.PI / 2; c.rz = 0; }
+          }
+          if (c.t > 4) c.rest = true;
+        }
+        const fade = c.t > 14 ? Math.max(0, 1 - (c.t - 14)) : 1;
+        _e.set(c.rx, c.ry, c.rz); _q.setFromEuler(_e);
+        _m.compose(_v.set(c.x, c.y - (1 - fade) * 0.02, c.z), _q, _s.set(fade, fade, fade));
+        M.setMatrixAt(n++, _m);
+      }
+      this.cas[k] = L.filter((c) => c.t < 15);
+      M.count = n; M.instanceMatrix.needsUpdate = true;
+    }
     // flash light
     this.flashT -= dt; this.flashL.intensity = this.flashT > 0 ? this.flashK * 10 : 0;
     this.shake = Math.max(0, this.shake - dt * 2.5);
   }
-  objects() { return [this.pm, this.glow, this.puffM, this.noteM, this.trM, this.decM, this.flashL]; }
+  objects() { return [this.pm, this.glow, this.puffM, this.noteM, this.trM, this.decM, this.flashL, this.casM.brass, this.casM.shell]; }
   detach() { for (const o of this.objects()) if (o.parent) o.parent.remove(o); }
   attach(scene) { this.detach(); this.scene = scene; for (const o of this.objects()) scene.add(o); }
-  clear() { this.parts = []; this.sparkL = []; this.puffs = []; this.notes = []; this.tracers = []; this.clearDecals(); }
+  clear() { this.parts = []; this.sparkL = []; this.puffs = []; this.notes = []; this.tracers = []; this.cas = { brass: [], shell: [] }; this.clearDecals(); }
 }

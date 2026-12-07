@@ -19,12 +19,14 @@ export class HUD {
       <div id="hitmark"></div>
       <div id="prompt"></div>
       <div class="bl panel" id="vitals"><div class="who"><span id="teamtag"></span><span id="disname"></span></div><div class="hpbar"><div id="hpfill"></div><span id="hptext">100</span></div><div id="extras"></div></div>
-      <div class="br panel" id="ammo"><div class="wslots"><span data-w="smg">1</span><span data-w="shotgun">2</span><span data-w="wrench">3</span></div><div class="ammo"><b id="ammonum">30</b><small id="ammomag">/ 30</small></div><div id="wname"></div></div>
+      <div class="br panel" id="ammo"><div class="wslots"><span data-w="smg">1</span><span data-w="shotgun">2</span><span data-w="revolver">3</span><span data-w="wrench">4</span></div><div class="ammo"><b id="ammonum">30</b><small id="ammomag">/ 30</small></div><div id="wname"></div></div>
       <div id="dmgnums"></div><div id="tags"></div>
       <div id="vignette"></div>
       <div id="blind"><div><div class="bt">YOU'RE A HUNTER</div><div class="bs">Props are hiding... you're released in</div><div class="bn" id="blindnum">25</div><div class="bh">Shoot props that look out of place. Missing costs you health!</div></div></div>
       <div id="lobbybox" class="panel"><div class="lt">WAITING FOR PLAYERS</div><div class="ln"><b id="lobbynum">10</b></div><div class="ls" id="lobbysub">Bots will fill empty slots</div><div class="lh">Click any object to become it · <kbd>F</kbd> taunt · <kbd>Space</kbd> jump</div></div>
       <div id="spect" class="panel"></div>
+      <div id="lockerbox" class="panel"></div>
+      <div id="dress" class="panel"></div>
       <div id="scoreboard" class="panel"></div>
       <div id="roundend"></div>
       <div id="vote" class="panel"></div>
@@ -34,7 +36,7 @@ export class HUD {
       <div id="help" class="panel"></div>
       <div id="loading"><div class="lcard"><div class="logo">PROP<span>PANIC</span></div><div class="lmap" id="loadmap"></div><div class="ltip" id="loadtip"></div><div class="lbar"><i id="loadbar"></i></div></div></div>`;
     document.body.appendChild(r);
-    this.el = {}; for (const id of ['hcount', 'pcount', 'phase', 'time', 'mapname', 'killfeed', 'center', 'toasts', 'crosshair', 'hitmark', 'prompt', 'vitals', 'teamtag', 'disname', 'hpfill', 'hptext', 'extras', 'ammo', 'ammonum', 'ammomag', 'wname', 'dmgnums', 'tags', 'vignette', 'blind', 'blindnum', 'lobbybox', 'lobbynum', 'lobbysub', 'spect', 'scoreboard', 'roundend', 'vote', 'tauntmenu', 'lockhint', 'badge', 'help', 'loading', 'loadmap', 'loadtip', 'loadbar']) this.el[id] = r.querySelector('#' + id);
+    this.el = {}; for (const id of ['hcount', 'pcount', 'phase', 'time', 'mapname', 'killfeed', 'center', 'toasts', 'crosshair', 'hitmark', 'prompt', 'vitals', 'teamtag', 'disname', 'hpfill', 'hptext', 'extras', 'ammo', 'ammonum', 'ammomag', 'wname', 'dmgnums', 'tags', 'vignette', 'blind', 'blindnum', 'lobbybox', 'lobbynum', 'lobbysub', 'spect', 'scoreboard', 'roundend', 'vote', 'tauntmenu', 'lockhint', 'badge', 'help', 'loading', 'loadmap', 'loadtip', 'loadbar', 'lockerbox', 'dress']) this.el[id] = r.querySelector('#' + id);
     this.tags = new Map(); this.centerT = 0; this.hmT = 0;
     this._buildTauntMenu();
   }
@@ -170,6 +172,29 @@ export class HUD {
     for (const d of t.querySelectorAll('.tm')) d.onmousedown = (e) => { e.stopPropagation(); this.onTaunt && this.onTaunt(+d.dataset.i); };
   }
   tauntMenu(on) { this.el.tauntmenu.classList.toggle('show', on); }
+  // ---------------------------------------------------------------- hunters' ready room
+  locker(d) {
+    const b = this.el.lockerbox;
+    if (!d) { b.classList.remove('show'); this._lk = null; return; }
+    b.classList.add('show');
+    const html = `<div class="lkt">READY ROOM</div><div class="lkn ${d.secs <= 5 ? 'hot' : ''}">RELEASED IN <b>${d.secs}</b></div><div class="lks">Range score <b>${d.score}</b>${d.best ? ` · best <b>${d.best}</b>` : ''}</div><div class="lkh"><kbd>C</kbd> customize · <kbd>F</kbd> spin · <kbd>V</kbd> inspect · shoot the targets!</div>`;
+    if (html !== this._lk) { this._lk = html; b.innerHTML = html; }
+  }
+  // d: { cats:[{k,label}], cat, items:[{name, sw:[a,b] | icon, own, eq, price}], idx, coins } or null
+  dressing(d) {
+    const el = this.el.dress;
+    if (!d) { el.classList.remove('show'); this._dr = null; return; }
+    el.classList.add('show');
+    const it = d.items[d.idx];
+    const html = `<div class="drt">CUSTOMIZE</div>
+      <div class="drc">${d.cats.map((c, i) => `<span class="${i === d.cat ? 'on' : ''}">${c.label}</span>`).join('')}</div>
+      <div class="drname"><i>◀</i><b>${esc(it.name)}</b><i>▶</i></div>
+      <div class="drgrid">${d.items.map((x, i) => `<div class="dri ${i === d.idx ? 'cur' : ''} ${x.eq ? 'eq' : ''} ${x.own ? '' : 'lock'}">${x.icon ? `<span class="ic">${x.icon}</span>` : `<span class="sw" style="background:linear-gradient(135deg, ${x.sw[0]} 55%, ${x.sw[1]} 55%)"></span>`}</div>`).join('')}</div>
+      <div class="drst">${it.eq ? '<span class="ok">✔ EQUIPPED</span>' : it.own ? '<kbd>Space</kbd> Equip' : `<kbd>Space</kbd> Buy for <b class="${d.coins >= it.price ? 'ok' : 'no'}">🪙 ${it.price}</b>`}</div>
+      <div class="drco">You have 🪙 <b>${d.coins}</b></div>
+      <div class="drh"><kbd>A</kbd><kbd>D</kbd> browse · <kbd>W</kbd><kbd>S</kbd> category · mouse to turn · <kbd>C</kbd> done</div>`;
+    if (html !== this._dr) { this._dr = html; el.innerHTML = html; }
+  }
   update(dt) {
   }
 }

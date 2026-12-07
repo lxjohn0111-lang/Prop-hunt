@@ -1,7 +1,7 @@
 // Authoritative game room. Runs on the Node server (multiplayer) and inside the browser (offline / bot games).
 // Humans send movement state (client-side predicted), shots and actions; the room resolves hits, phases,
 // scoring and drives bots. Output is a stream of small JSON messages.
-import { PHASE_TIME, TEAM, PHYS, WEAPONS, GRENADE, HUNTER_HP, KILL_HEAL, TAUNT_COOLDOWN, AUTO_TAUNT, DECOYS_PER_ROUND, SCORE, propHp, propHull, MAX_PLAYERS, FILL_TO, ROUNDS_PER_MAP, TICK_RATE, LOBBY_WAIT } from '../constants.js';
+import { PHASE_TIME, TEAM, PHYS, WEAPONS, WLIST, fullAmmo, BLOOM_MAX, GRENADE, HUNTER_HP, KILL_HEAL, TAUNT_COOLDOWN, AUTO_TAUNT, DECOYS_PER_ROUND, SCORE, propHp, propHull, MAX_PLAYERS, FILL_TO, ROUNDS_PER_MAP, TICK_RATE, LOBBY_WAIT } from '../constants.js';
 import { buildMap, PLAY_MAPS, LOBBY_MAP } from '../maps/index.js';
 import { buildWorld, buildNav } from '../mapworld.js';
 import { getPropInfo } from '../../engine/models.js';
@@ -10,7 +10,7 @@ import { mulberry32 } from '../rng.js';
 import { TAUNTS } from '../taunts.js';
 import { Bot, botName } from './bots.js';
 
-export const F = { ALIVE: 1, GROUND: 8, RELOAD: 16, BLIND: 32, LAST: 64, LOCK: 128, BOT: 256, SPRINT: 512 };
+export const F = { ALIVE: 1, GROUND: 8, RELOAD: 16, BLIND: 32, LAST: 64, LOCK: 128, BOT: 256, SPRINT: 512, LOCKER: 1024 };
 const HUNTER_HULL = { half: 0.3, h: 1.8 };
 const LOAD_TIME = 3;
 
@@ -51,7 +51,7 @@ export class GameRoom {
       x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, onGround: true, hw: 0.3, h: 1.8,
       disguise: null, propYaw: 0, lock: false,
       score: 0, kills: 0, deaths: 0, roundScore: 0, hunterRounds: 0, joinedAt: this.time,
-      weapon: 'smg', ammo: { smg: WEAPONS.smg.mag, shotgun: WEAPONS.shotgun.mag }, reloadT: 0, fireT: 0, nades: GRENADE.count,
+      weapon: 'smg', ammo: fullAmmo(), reloadT: 0, fireT: 0, nades: GRENADE.count, inLocker: false, emoT: 0,
       lastTaunt: 0, tauntCd: 0, lastTauntScore: 0, decoys: DECOYS_PER_ROUND, lastMove: 0, moveAcc: 0, aliveAcc: 0,
       spectator: false, lastSt: 0, sprint: false,
     };
@@ -129,7 +129,7 @@ export class GameRoom {
     while (this.players.size < want) {
       let n = botName(this.rng); let k = 0; while (names.has(n) && k++ < 20) n = botName(this.rng);
       names.add(n);
-      this.addPlayer({ name: n, bot: true, cos: { skin: Math.floor(this.rng() * 8), hat: Math.floor(this.rng() * 6) } });
+      this.addPlayer({ name: n, bot: true, cos: { skin: Math.floor(this.rng() * 10), hat: Math.floor(this.rng() * 10), gun: this.rng() < 0.6 ? 0 : Math.floor(this.rng() * 9) } });
     }
     while (this.players.size > want) { const b = [...this.players.values()].find((p) => p.bot); if (!b) break; this.removePlayer(b.id); }
   }
@@ -143,7 +143,8 @@ export class GameRoom {
     all.sort((a, b) => (a.hunterRounds - b.hunterRounds) || (a.bot - b.bot) * (this.round % 2 ? 1 : -1) || (a._r - b._r));
     all.forEach((p, i) => {
       p.team = i < nh ? TEAM.HUNTER : TEAM.PROP; p.spectator = false; p.roundScore = 0; p.decoys = DECOYS_PER_ROUND; p.nades = GRENADE.count;
-      if (p.team === TEAM.HUNTER) { p.hunterRounds++; this._spawnHunter(p); } else this._spawnProp(p);
+      p.inLocker = false;
+      if (p.team === TEAM.HUNTER) { p.hunterRounds++; if (this.map.locker) this._spawnLocker(p); else this._spawnHunter(p); } else this._spawnProp(p);
       if (p.brain) p.brain.reset();
     });
     // reset moved props for a fresh round
@@ -158,13 +159,26 @@ export class GameRoom {
     p.x = s[0] + (this.rng() - 0.5) * 0.3; p.y = s[1] + 0.05; p.z = s[2] + (this.rng() - 0.5) * 0.3;
     p.vx = p.vy = p.vz = 0; p.onGround = true;
   }
-  _spawnHunter(p) {
+  _spawnHunter(p, release) {
     p.alive = true; p.hp = p.maxHp = HUNTER_HP; p.disguise = null; p.hw = HUNTER_HULL.half; p.h = HUNTER_HULL.h;
-    p.weapon = 'smg'; p.ammo = { smg: WEAPONS.smg.mag, shotgun: WEAPONS.shotgun.mag }; p.reloadT = 0; p.fireT = 0;
+    p.weapon = p.weapon || 'smg'; p.ammo = fullAmmo(); p.reloadT = 0; p.fireT = 0; p.inLocker = false;
     const hs = [...this.players.values()].filter((q) => q.team === TEAM.HUNTER).indexOf(p);
     this._spawnAt(p, this.map.spawns.hunter, Math.max(0, hs));
     p.yaw = Math.atan2(-(this.map.spawns.prop[0][0] - p.x), -(this.map.spawns.prop[0][2] - p.z)); p.pitch = 0;
+    this.out(p.id, { t: 'tp', x: p.x, y: p.y, z: p.z, yaw: p.yaw, rel: release ? 1 : 0 });
+  }
+  // hide phase: hunters wait in the locker room (outside the map), free to move, change and practise
+  _spawnLocker(p) {
+    const L = this.map.locker;
+    p.alive = true; p.hp = p.maxHp = HUNTER_HP; p.disguise = null; p.hw = HUNTER_HULL.half; p.h = HUNTER_HULL.h;
+    p.weapon = 'smg'; p.ammo = fullAmmo(); p.reloadT = 0; p.fireT = 0; p.inLocker = true;
+    const hs = [...this.players.values()].filter((q) => q.team === TEAM.HUNTER).indexOf(p);
+    this._spawnAt(p, L.spawns, Math.max(0, hs));
+    p.yaw = Math.PI; p.pitch = 0;
     this.out(p.id, { t: 'tp', x: p.x, y: p.y, z: p.z, yaw: p.yaw });
+  }
+  _releaseHunters() {
+    for (const p of this.players.values()) if (p.inLocker) { const w = p.weapon; this._spawnHunter(p, true); p.weapon = w; }
   }
   _spawnProp(p) {
     p.alive = true; p.lastMove = this.time; p.lastTaunt = this.time; p.aliveAcc = 0;
@@ -202,6 +216,7 @@ export class GameRoom {
       case 'fire': this._onFire(p, m); break;
       case 'reload': this._startReload(p); break;
       case 'weapon': if (WEAPONS[m.w] && p.team === TEAM.HUNTER) { p.weapon = m.w; p.reloadT = 0; } break;
+      case 'emo': if (p.alive && p.team === TEAM.HUNTER && this.time - p.emoT > 0.8) { p.emoT = this.time; this.event({ k: 'emo', id: p.id, e: (m.e | 0) % 8 }); } break;
       case 'nade': this._onNade(p, m); break;
       case 'disguise': this._onDisguise(p, m); break;
       case 'taunt': this._onTaunt(p, m.k); break;
@@ -210,12 +225,12 @@ export class GameRoom {
       case 'vote': if (this.phase === 'vote' && this.voteOptions.includes(m.map)) { this.votes.set(p.id, m.map); this._voteUpdate(); } break;
       case 'lock': p.lock = !!m.v; break;
       case 'name': if (typeof m.n === 'string') { p.name = m.n.slice(0, 18); this._roster(); } break;
-      case 'cos': p.cos = m.c || {}; this._roster(); break;
+      case 'cos': { const c = m.c || {}; p.cos = { skin: (c.skin | 0) % 16, hat: (c.hat | 0) % 16, gun: (c.gun | 0) % 16, lvl: c.lvl | 0 }; this._roster(); break; }
       case 'ping': this.out(p.id, { t: 'pong', c: m.c, s: this.time }); break;
       case 'start': if (this.phase === 'lobby') this.phaseT = Math.min(this.phaseT, 0.5); break;
     }
   }
-  _frozen(p) { return (this.phase === 'load') || (this.phase === 'hide' && p.team === TEAM.HUNTER) || this.phase === 'vote' && false; }
+  _frozen(p) { return (this.phase === 'load') || (this.phase === 'hide' && p.team === TEAM.HUNTER && !p.inLocker); }
   _onState(p, m) {
     if (!p.alive || p.spectator) { p.yaw = +m.yaw || 0; p.pitch = +m.pitch || 0; return; }
     const nx = +m.x, ny = +m.y, nz = +m.z;
@@ -230,7 +245,7 @@ export class GameRoom {
     } else {
       if (d > 0.05) { p.lastMove = this.time; p.moveAcc += d; }
       p.x = nx; p.y = ny; p.z = nz; p.vx = +m.vx || 0; p.vy = +m.vy || 0; p.vz = +m.vz || 0; p.onGround = !!m.g;
-      const b = this.map.bounds; p.x = Math.max(b.x0, Math.min(b.x1, p.x)); p.z = Math.max(b.z0, Math.min(b.z1, p.z));
+      const b = p.inLocker ? this.map.locker : this.map.bounds; p.x = Math.max(b.x0, Math.min(b.x1, p.x)); p.z = Math.max(b.z0, Math.min(b.z1, p.z));
       if (p.y < (this.map.killY ?? -20)) this._respawnFall(p);
     }
     p.yaw = +m.yaw || 0; p.pitch = Math.max(-1.55, Math.min(1.55, +m.pitch || 0));
@@ -239,7 +254,7 @@ export class GameRoom {
     if (m.w && WEAPONS[m.w] && p.team === TEAM.HUNTER && m.w !== p.weapon) { p.weapon = m.w; p.reloadT = 0; }
   }
   _respawnFall(p) {
-    if (p.team === TEAM.HUNTER) this._spawnAt(p, this.map.spawns.hunter, 0); else this._spawnAt(p, this.map.spawns.prop, 0);
+    if (p.inLocker) this._spawnAt(p, this.map.locker.spawns, 0); else if (p.team === TEAM.HUNTER) this._spawnAt(p, this.map.spawns.hunter, 0); else this._spawnAt(p, this.map.spawns.prop, 0);
     this.out(p.id, { t: 'tp', x: p.x, y: p.y, z: p.z });
   }
 
@@ -290,7 +305,8 @@ export class GameRoom {
     p.reloadT = W.reload;
   }
   _onFire(p, m) {
-    if (!p.alive || p.team !== TEAM.HUNTER || this.phase !== 'hunt') return;
+    const practice = p.inLocker && this.phase === 'hide';
+    if (!p.alive || p.team !== TEAM.HUNTER || (this.phase !== 'hunt' && !practice)) return;
     const W = WEAPONS[m.w] || WEAPONS[p.weapon]; if (W.id !== p.weapon) p.weapon = W.id;
     if (this.time < p.fireT - 0.1) return;   // small slack lets low-fps clients catch up within a burst
     if (W.mag) { if (p.ammo[W.id] <= 0) { this._startReload(p); return; } p.ammo[W.id]--; if (W.shellReload) p.reloadT = 0; else if (p.reloadT > 0) return; }
@@ -302,10 +318,11 @@ export class GameRoom {
     if (Math.hypot(o[0] - ex, o[1] - ey, o[2] - ez) > 1.5) o = [ex, ey, ez];
     const dl = Math.hypot(d[0], d[1], d[2]) || 1; d = [d[0] / dl, d[1] / dl, d[2] / dl];
     const rng = mulberry32((m.s | 0) ^ (p.id * 7919));
+    const bloom = Math.max(0.6, Math.min(BLOOM_MAX, +m.b || 1));
     const hits = [];
     let penalty = 0, propDmg = new Map(), decoyHit = null, anyPlayerHit = false;
     for (let i = 0; i < W.pellets; i++) {
-      const sp = W.spread * (i === 0 && W.pellets > 1 ? 0.35 : 1) * (p.onGround ? 1 : 1.6);
+      const sp = W.spread * (i === 0 && W.pellets > 1 ? 0.35 : 1) * (p.onGround ? 1 : 1.6) * bloom;
       const [dx, dy, dz] = spreadDir(d, sp, rng);
       const h = this._traceShot(p, o, [dx, dy, dz], W.range);
       hits.push([r2(h.x), r2(h.y), r2(h.z), h.kind === 'pl' ? 2 : h.kind === 'p' ? 1 : h.kind === 'decoy' ? 3 : 0]);
@@ -316,7 +333,7 @@ export class GameRoom {
     this.event({ k: 'shot', id: p.id, w: W.id, o: o.map(r2), h: hits });
     for (const [victim, dmg] of propDmg) this._damage(victim, dmg, p, W.id);
     if (decoyHit) this._popDecoy(decoyHit, p);
-    if (penalty > 0 && !anyPlayerHit) this._penalize(p, penalty);
+    if (penalty > 0 && !anyPlayerHit && !practice) this._penalize(p, penalty);
   }
   _traceShot(p, o, d, range) {
     // nearest of: world (statics + map props), disguised props (OBB from model size), decoys
@@ -481,7 +498,7 @@ export class GameRoom {
     } else if (this.phase === 'load') {
       if (this.phaseT <= 0) { this._setPhase('hide', PHASE_TIME.hide); }
     } else if (this.phase === 'hide') {
-      if (this.phaseT <= 0) { this._setPhase('hunt', PHASE_TIME.hunt); for (const p of this.players.values()) { p.lastTaunt = this.time; } }
+      if (this.phaseT <= 0) { this._releaseHunters(); this._setPhase('hunt', PHASE_TIME.hunt); for (const p of this.players.values()) { p.lastTaunt = this.time; } }
     } else if (this.phase === 'hunt') {
       if (this.phaseT <= 0) this._endRound(TEAM.PROP);
     } else if (this.phase === 'end') {
@@ -519,8 +536,8 @@ export class GameRoom {
     for (const p of this.players.values()) {
       if (p.spectator && !p.alive) { P.push([p.id, 0, 0, 0, 0, 0, 0, 0, 0, p.team]); continue; }
       let fl = (p.alive ? F.ALIVE : 0) | (p.onGround ? F.GROUND : 0) | (p.reloadT > 0 ? F.RELOAD : 0) | (p.lastProp ? F.LAST : 0) | (p.lock ? F.LOCK : 0) | (p.bot ? F.BOT : 0) | (p.sprint ? F.SPRINT : 0);
-      if (p.team === TEAM.HUNTER && (this.phase === 'hide' || this.phase === 'load')) fl |= F.BLIND;
-      P.push([p.id, r2(p.x), r2(p.y), r2(p.z), r3(p.team === TEAM.PROP ? p.propYaw : p.yaw), r2(p.pitch), fl, p.team === TEAM.PROP ? p.disguise : (p.weapon === 'shotgun' ? 2 : p.weapon === 'wrench' ? 3 : 1), Math.max(0, Math.round(p.hp)), p.team]);
+      if (p.team === TEAM.HUNTER && (this.phase === 'hide' || this.phase === 'load')) fl |= p.inLocker ? F.LOCKER : F.BLIND;
+      P.push([p.id, r2(p.x), r2(p.y), r2(p.z), r3(p.team === TEAM.PROP ? p.propYaw : p.yaw), r2(p.pitch), fl, p.team === TEAM.PROP ? p.disguise : WLIST.indexOf(p.weapon) + 1, Math.max(0, Math.round(p.hp)), p.team]);
     }
     const PR = [];
     for (const id of this.dirtyProps) { const wp = this.world.props[id]; if (wp) PR.push([id, r3(wp.x), r3(wp.y), r3(wp.z), r3(wp.yaw)]); }
