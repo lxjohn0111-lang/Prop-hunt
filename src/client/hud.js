@@ -109,6 +109,7 @@ export class HUD {
   spectate(name) { const s = this.el.spect; s.classList.toggle('show', !!name); if (name) s.innerHTML = `SPECTATING <b>${esc(name)}</b><small>Click to switch</small>`; }
   lockHint(on) { this.el.lockhint.classList.toggle('show', on); }
   badge(html) { this.el.badge.innerHTML = html || ''; }
+  hideHelp() { clearTimeout(this._ht); this.el.help.classList.remove('show'); }
   help(html, dur = 9) { const h = this.el.help; h.innerHTML = html; h.classList.add('show'); clearTimeout(this._ht); this._ht = setTimeout(() => h.classList.remove('show'), dur * 1000); }
   loading(on, map, tip, p) {
     const l = this.el.loading; l.classList.toggle('show', on);

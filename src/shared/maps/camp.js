@@ -2,7 +2,7 @@
 import { mood } from './moods.js';
 
 export default {
-  id: 'camp', name: 'Camp Whispering Pines', desc: 'Something rustled in the bushes. It was a bush.', seed: 808,
+  id: 'camp', name: 'Camp Whispering Pines', desc: 'Something rustled in the bushes. It was a bush. Climb the ranger tower.', seed: 808,
   build(m) {
     m.env = { ...m.env, ...mood('sunset'), indoor: false, music: 'camp' };
     const r = m.rng;
@@ -50,6 +50,44 @@ export default {
     for (const [x, z] of [[-10, -2], [-14, 0], [10, 1]]) { const t = m.prop('picnic_table', x, z, r() * 0.6); m.on(t, ['thermos', 'marshmallow_bag', 'lantern', 'cooler', 'pie', 'hot_dog'][Math.floor(r() * 6)], 0.3, 0, r() * 6); }
     m.prop('camp_stove', 12, 3, 0.3); m.prop('outhouse', 22, 12, -Math.PI / 2, { fixed: true }); m.prop('trail_sign', 4.5, 6.5, 0.3); m.prop('bear_trap_sign', -5, -6.5, 0.2);
     m.prop('axe_stump', -7, 4, 0.5); m.prop('firewood', -8.5, 2.8, 1.2); m.prop('bird_house', 6, -4, 0.3);
+    // ---- ranger lookout tower: log stilts, a long stair, railings, a telescope up top
+    {
+      const X0 = -26.5, X1 = -21.5, Z0 = -4.5, Z1 = 0.5, PY = 3.0;
+      for (const [x, z] of [[X0 + 0.25, Z0 + 0.25], [X1 - 0.25, Z0 + 0.25], [X0 + 0.25, Z1 - 0.25], [X1 - 0.25, Z1 - 0.25]]) m.cbox(x, 0, z, 0.32, PY + 2.4, 0.32, 'log_wall', { bevel: 0.08 });
+      for (const z of [Z0 + 0.25, Z1 - 0.25]) { m.box(X0 + 0.4, 1.25, z - 0.07, X1 - 0.4, 1.42, z + 0.07, 'log_wall', { solid: false }); }
+      m.box(X0 + 0.18, 1.25, Z0 + 0.4, X0 + 0.32, 1.42, Z1 - 0.4, 'log_wall', { solid: false });
+      m.box(X0 - 0.1, PY - 0.25, Z0 - 0.1, X1 + 0.1, PY, Z1 + 0.1, 'wood_floor', { bevel: 0.03 });
+      const rail = (x0, z0, x1, z1) => {
+        m.box(x0, PY, z0, x1, PY + 1.05, z1, 'wood_wall', { solid: true, vis: false, noRay: true });
+        for (const y of [0.5, 1.0]) m.box(x0, PY + y - 0.06, z0, x1, PY + y, z1, 'log_wall', { solid: false, bevel: 0.02 });
+        const alongX = x1 - x0 > z1 - z0, L = alongX ? x1 - x0 : z1 - z0;
+        for (let a = 0.3; a < L; a += 0.55) alongX ? m.box(x0 + a, PY, z0, x0 + a + 0.06, PY + 0.95, z1, 'log_wall', { solid: false }) : m.box(x0, PY, z0 + a, x1, PY + 0.95, z0 + a + 0.06, 'log_wall', { solid: false });
+      };
+      rail(X0 - 0.1, Z0 - 0.1, X1 + 0.1, Z0 - 0.02); rail(X0 - 0.1, Z1 + 0.02, X1 + 0.1, Z1 + 0.1);
+      rail(X0 - 0.1, Z0, X0 - 0.02, Z1); rail(X1 + 0.02, Z0 + 1.25, X1 + 0.1, Z1);
+      m.box(X0 - 0.5, PY + 2.4, Z0 - 0.5, X1 + 0.5, PY + 2.62, Z1 + 0.5, 'roof_dark', { bevel: 0.04 });
+      m.box(X0 + 0.3, PY + 2.62, Z0 + 0.3, X1 - 0.3, PY + 2.9, Z1 - 0.3, 'roof_dark', { bevel: 0.04 });
+      m.box(X0 + 1.1, PY + 2.9, Z0 + 1.1, X1 - 1.1, PY + 3.15, Z1 - 1.1, 'roof_dark', { bevel: 0.04 });
+      m.stairs(X1 + 0.1, Z0 + 0.1, X1 + 1.2, 3.0, 'n', 0, PY, 'wood_floor', 12);
+      for (let i = 0; i < 6; i++) {
+        const za = Z0 + 0.1 + i * (7.4 / 6), ya = PY * (1 - (i + 0.5) / 6);
+        m.box(X1 + 1.2, ya + 0.85, za, X1 + 1.27, ya + 0.92, za + 7.4 / 6, 'log_wall', { solid: false });
+        m.box(X1 + 1.2, Math.max(0, ya - 0.3), za + 0.5, X1 + 1.27, ya + 0.92, za + 0.57, 'log_wall', { solid: false });
+      }
+      m.prop('telescope', X0 + 1.0, Z0 + 1.0, 2.4, { y: PY }); m.prop('camp_chair', X0 + 1.2, Z1 - 0.9, 0.5, { y: PY });
+      m.prop('backpack', X1 - 1.0, Z1 - 0.6, 0.2, { y: PY }); m.prop('lantern', X0 + 2.6, Z0 + 0.6, 0, { y: PY });
+      m.light(-24, PY + 1.6, -2, '#ffb060', 0.9, 7);
+      m.prop('wood_barrel', X0 + 0.9, Z1 - 0.9); m.prop('firewood', X0 + 2.4, Z0 + 1.2, 0.3); m.prop('axe_stump', X0 + 3.6, Z1 - 1.4, 0.8);
+    }
+    // ---- canoe rack on the west shore
+    {
+      const cx = 5.6, cz = -15;
+      for (const dz of [-1.2, 1.2]) { m.box(cx - 0.6, 0, cz + dz - 0.07, cx - 0.48, 1.6, cz + dz + 0.07, 'log_wall', { solid: true }); m.box(cx + 0.48, 0, cz + dz - 0.07, cx + 0.6, 1.6, cz + dz + 0.07, 'log_wall', { solid: true }); }
+      for (const y of [0.55, 1.25]) m.box(cx - 0.7, y - 0.08, cz - 1.35, cx + 0.7, y, cz + 1.35, 'log_wall', { solid: false });
+      for (const y of [0.55, 1.25]) m.box(cx - 0.6, y - 0.08, cz - 1.3, cx + 0.6, y, cz + 1.3, 'log_wall', { solid: true, vis: false, noRay: true });
+      m.prop('canoe', cx, cz, 0, { y: 0.55, surface: false }); m.prop('canoe', cx, cz, 0, { y: 1.25, surface: false });
+      m.prop('kayak_paddle', cx + 1.1, cz + 1.8, 0.4); m.prop('lifebuoy', cx - 1.1, cz - 2.0, 0.2);
+    }
     // forest
     const trees = [];
     for (let i = 0; i < 90; i++) {

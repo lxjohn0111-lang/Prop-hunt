@@ -489,6 +489,7 @@ export class Game {
       Profile.stats.rounds++;
     }
     if (ph === 'hide') {
+      H.hideHelp(); // a card from the previous round (other team) must not linger
       if (M.team === TEAM.PROP) {
         H.center('HIDE!', `Hunters are released in ${PHASE_TIME.hide} seconds`, 'prop', 2.4);
         if (!Profile.tutorialDone.prop) { Profile.tutorialDone.prop = true; saveProfile(); H.help('<b>You are a PROP.</b> Look at an object and press <kbd>E</kbd> (or click) to become it. Blend in, then stay still!<br><kbd>R</kbd> lock rotation · <kbd>F</kbd> taunt for points · <kbd>G</kbd> decoy', 12); }

@@ -2,7 +2,7 @@
 import { mood } from './moods.js';
 
 export default {
-  id: 'toys', name: "Giant's Playroom", desc: 'Everything is huge. Except you.', seed: 707,
+  id: 'toys', name: "Giant's Playroom", desc: 'Everything is huge. Except you. Storm the block castle, ride the train set.', seed: 707,
   build(m) {
     m.env = { ...m.env, ...mood('warm'), indoor: true, music: 'toys' };
     const r = m.rng, H = 16, BIG = { uv: 7 };
@@ -54,6 +54,61 @@ export default {
     m.box(30, 0, 30, 38, 4, 35, 'toy_blue', { bevel: 0.2 });
     m.box(30, 4, 34.5, 38, 8.5, 35.2, 'toy_blue', { bevel: 0.2 }); // open lid
     m.box(30.4, 3.9, 30.4, 37.6, 4.05, 34.6, 'toy_yellow', { solid: false });
+    // ---- toy-block castle (x 3.4..9.6, z 2.6..8.8): four towers, a gate, block steps up to the battlements
+    {
+      const X0 = 3.4, X1 = 9.6, Z0 = 2.6, Z1 = 8.8, T = 1.6, W = 0.8, WH = 3.0, cols = ['toy_red', 'toy_blue', 'toy_yellow', 'toy_green'];
+      const crenel = (x0, z0, x1, z1, y, k) => { // little cubes along a wall top
+        const alongX = x1 - x0 > z1 - z0, L = alongX ? x1 - x0 : z1 - z0, n = Math.max(2, Math.round(L / 0.8));
+        for (let i = 0; i < n; i += 2) {
+          const a = (alongX ? x0 : z0) + (L * i) / n, b = a + L / n;
+          if (alongX) m.box(a, y, z0, b, y + 0.42, z1, cols[(k + i / 2) % 4], { bevel: 0.05 }); else m.box(x0, y, a, x1, y + 0.42, b, cols[(k + i / 2) % 4], { bevel: 0.05 });
+        }
+      };
+      [[X0, Z0], [X1 - T, Z0], [X0, Z1 - T], [X1 - T, Z1 - T]].forEach(([x, z], k) => {
+        for (let i = 0; i < 4; i++) m.box(x, i * 1.1, z, x + T, (i + 1) * 1.1, z + T, cols[(k + i) % 4], { bevel: 0.06 });
+        crenel(x, z, x + T, z + 0.4, 4.4, k); crenel(x, z + T - 0.4, x + T, z + T, 4.4, k + 1);
+        m.cbox(x + T / 2, 4.4, z + T / 2, 0.08, 1.5, 0.08, 'steel', { solid: false });
+        m.box(x + T / 2 + 0.04, 5.25, z + T / 2 - 0.01, x + T / 2 + 0.74, 5.75, z + T / 2 + 0.01, cols[(k + 2) % 4], { solid: false, bevel: 0 });
+      });
+      const wallX = (x0, x1, z0, z1, k) => { const mid = (x0 + x1) / 2; for (let row = 0; row < 2; row++) { m.box(x0, row * 1.5, z0, mid, (row + 1) * 1.5, z1, cols[(k + row) % 4], { bevel: 0.05 }); m.box(mid, row * 1.5, z0, x1, (row + 1) * 1.5, z1, cols[(k + row + 1) % 4], { bevel: 0.05 }); } crenel(x0, z0, x1, z1, WH, k); };
+      const wallZ = (z0, z1, x0, x1, k) => { const mid = (z0 + z1) / 2; for (let row = 0; row < 2; row++) { m.box(x0, row * 1.5, z0, x1, (row + 1) * 1.5, mid, cols[(k + row) % 4], { bevel: 0.05 }); m.box(x0, row * 1.5, mid, x1, (row + 1) * 1.5, z1, cols[(k + row + 1) % 4], { bevel: 0.05 }); } crenel(x0, z0, x1, z1, WH, k); };
+      wallX(X0 + T, X1 - T, Z0, Z0 + W, 1); wallZ(Z0 + T, Z1 - T, X0, X0 + W, 2); wallZ(Z0 + T, Z1 - T, X1 - W, X1, 3);
+      // south wall with a gate (1.6 wide, 2.2 tall) and a big arch block on top
+      const gx = (X0 + X1) / 2;
+      m.box(X0 + T, 0, Z1 - W, gx - 0.8, 2.2, Z1, 'toy_green', { bevel: 0.05 }); m.box(gx + 0.8, 0, Z1 - W, X1 - T, 2.2, Z1, 'toy_blue', { bevel: 0.05 });
+      m.box(X0 + T, 2.2, Z1 - W, X1 - T, WH, Z1, 'toy_yellow', { bevel: 0.05 }); crenel(X0 + T, Z1 - W, X1 - T, Z1, WH, 0);
+      m.doorZones.push({ x0: gx - 0.8, x1: gx + 0.8, z0: Z1 - W - 0.6, z1: Z1 + 0.6, y: 0 }); // keep the gate clear of props
+      // block staircase inside along the east wall up to the north battlement
+      const n0 = m.boxes.length;
+      m.stairs(X1 - W - 1.0, Z0 + W, X1 - W, Z1 - W - 0.4, 'n', 0, WH, 'toy_red', 12);
+      for (let i = n0; i < m.boxes.length; i++) m.boxes[i].s = cols[(i - n0) % 4];
+      m.prop('toy_soldier', X0 + W + 0.6, Z0 + W + 0.6, 0.4); m.prop('toy_soldier', gx - 1.2, Z1 + 0.6, Math.PI);
+      m.prop('toy_soldier', gx + 1.2, Z1 + 0.6, Math.PI); m.prop('toy_dino', X0 + W + 1.6, Z1 - W - 1.4, 2.4);
+      m.prop('toy_block_3', X0 + W + 0.6, Z1 - W - 0.5, 0.2);
+    }
+    // ---- wooden train track loop around the rug, with a tunnel and a tiny station
+    {
+      const tx0 = 10.8, tx1 = 29.4, tz0 = 9.45, tz1 = 25.2, w = 0.45, TY = 0.09;
+      const strip = (x0, z0, x1, z1) => m.box(x0, 0, z0, x1, TY, z1, 'toy_wood', { bevel: 0.025 });
+      strip(tx0 - w, tz0 - w, tx1 + w, tz0 + w); strip(tx0 - w, tz1 - w, tx1 + w, tz1 + w);
+      strip(tx0 - w, tz0 + w, tx0 + w, tz1 - w); strip(tx1 - w, tz0 + w, tx1 + w, tz1 - w);
+      for (const o of [-0.17, 0.17]) {
+        for (const z of [tz0, tz1]) m.box(tx0 + o - 0.03, TY, z + o - 0.03, tx1 - o + 0.03, TY + 0.004, z + o + 0.03, 'dark_trim', { solid: false, bevel: 0 });
+        for (const x of [tx0, tx1]) m.box(x + o - 0.03, TY, tz0 + o, x + o + 0.03, TY + 0.004, tz1 - o, 'dark_trim', { solid: false, bevel: 0 });
+      }
+      for (const [x, z] of [[tx0, tz0], [tx1, tz0], [tx0, tz1], [tx1, tz1]]) m.cbox(x, TY, z, 0.5, 0.01, 0.5, 'toy_yellow', { solid: false, bevel: 0.02 });
+      // tunnel on the east straight (props can hide inside; hunters have to crouch-look)
+      const tz = 16.2;
+      m.box(tx1 - 0.85, 0, tz, tx1 - 0.5, 1.3, tz + 2.4, 'toy_blue', { bevel: 0.05 }); m.box(tx1 + 0.5, 0, tz, tx1 + 0.85, 1.3, tz + 2.4, 'toy_green', { bevel: 0.05 });
+      m.box(tx1 - 0.95, 1.3, tz - 0.1, tx1 + 0.95, 1.75, tz + 2.5, 'toy_red', { bevel: 0.08 });
+      m.box(tx1 - 0.6, 1.75, tz + 0.3, tx1 + 0.6, 2.3, tz + 2.1, 'toy_yellow', { bevel: 0.08 });
+      // station platform + canopy on the south straight
+      m.box(20.5, 0, tz1 + w + 0.05, 24.2, 0.35, tz1 + w + 1.05, 'toy_blue', { bevel: 0.04 });
+      for (const x of [20.8, 23.9]) m.cbox(x, 0.35, tz1 + w + 0.85, 0.12, 1.6, 0.12, 'white', { solid: true });
+      m.box(20.4, 1.95, tz1 + w - 0.1, 24.3, 2.1, tz1 + w + 1.2, 'toy_red', { bevel: 0.03 });
+      m.prop('toy_train', tx0, 14.0, 0, { y: TY, surface: false }); m.prop('toy_train_small', 22.0, tz1 + w + 0.55, Math.PI / 2, { y: 0.35 });
+      m.prop('toy_car', tx1, 12.0, 0.05, { y: TY });
+    }
     // ---- play area props
     for (let i = 0; i < 8; i++) m.prop('toy_block_' + i, 18 + (i % 4) * 0.82, 20 + Math.floor(i / 4) * 0.82, 0);
     m.prop('toy_block_2', 18.4, 20.4, 0.2, { y: 0.86 }); m.prop('toy_block_5', 19.2, 20.4, -0.1, { y: 0.86 });

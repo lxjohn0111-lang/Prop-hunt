@@ -97,7 +97,7 @@ export function addLocker(m) {
   // ---- shooting range: counter, lane dividers, backstop
   m.counter(X(W + 0.2), Z(6.6), X(W + 0.7), Z(D - 0.1), 1.05, 'metal_dark', 'wood_trim');
   for (const z of [8.35, 10.15]) m.box(X(W + 0.7), 0, Z(z) - 0.03, X(W + 2.6), 1.6, Z(z) + 0.03, 'wood_trim', { bevel: 0.01 });
-  m.box(X(28.6), 0, Z(6.5), X(28.9), 3.2, Z(D - 0.1), 'rubber', { bevel: 0.03 });
+  m.box(X(28.6), 0, Z(6.5), X(28.9), 3.2, Z(D - 0.1), 'rubber_floor', { bevel: 0.03 });
   for (let x = 18; x < 28.5; x += 3) m.box(X(x), 2.85, Z(6.5), X(x + 0.12), 3.2, Z(D - 0.1), 'metal_dark', { solid: false });
   m.box(X(28.0), 1.38, Z(6.6), X(28.1), 1.45, Z(D - 0.2), 'steel', { solid: false });                   // duck rail
 

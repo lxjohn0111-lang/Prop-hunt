@@ -104,6 +104,7 @@ export const STYLE = {
   white_trim:   { m: 'woodpaint', c: '#f1ede4', uvs: 1.0 },
   dark_trim:    { m: 'woodpaint', c: '#4b3324', uvs: 1.0 },
   wood_trim:    { m: 'woodfine', c: '#8a5a36', uvs: 1.0 },
+  toy_wood:     { m: 'woodfine', c: '#e2bf8a', uvs: 0.8 },
   ceiling_tile: { m: 'matte', l: 'perf', s: 0.35, c: '#d9d6cf', uvs: 1.2 },
   ceiling_white:{ m: 'plaster', c: '#efebe3', uvs: 2.0 },
   chalkboard:   { m: 'matte', c: '#2f4a3a', uvs: 2.0 },

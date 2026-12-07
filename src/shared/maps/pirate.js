@@ -2,7 +2,7 @@
 import { mood } from './moods.js';
 
 export default {
-  id: 'pirate', name: 'Pirate Cove', desc: 'Yo ho ho and a barrel that moves.', seed: 909,
+  id: 'pirate', name: 'Pirate Cove', desc: 'Yo ho ho and a barrel that moves. Mind the skull cave.', seed: 909,
   build(m) {
     m.env = { ...m.env, ...mood('tropical'), indoor: false, music: 'pirate' };
     const r = m.rng;
@@ -66,6 +66,34 @@ export default {
     m.prop('wood_barrel', -17.4, 9.5); m.prop('wood_barrel', -16.6, 9.5); m.prop('rum_barrel', -15.6, 9.5, 0.2);
     for (const [x, z] of [[-15, 4], [-11, 4.5]]) { const t = m.prop('kitchen_table', x, z, r()); m.on(t, ['coconut_half', 'candles', 'skull', 'coffee_mug_4'][Math.floor(r() * 4)], 0, 0); m.prop('wood_stool', x + 0.8, z, 0); m.prop('wood_stool', x - 0.8, z, 0); }
     m.prop('parrot_perch', -9, 3, 0.4); m.onWall('painting_3', 'n', -15, 2, 1.6);
+    // ---- "Skull Rock" grotto on the east beach: a hollow rock with a torch-lit treasure den inside
+    {
+      const X0 = 12.2, X1 = 20.2, Z0 = 8.6, Z1 = 15.6, RH = 3.2, gz = 12.1;
+      const rock = (x0, y0, z0, x1, y1, z1) => m.box(x0, y0, z0, x1, y1, z1, 'rock', { bevel: 0.35, c: ['#8a857c', '#7c776f', '#938d82'][Math.floor(r() * 3)] });
+      for (let x = X0; x < X1; x += 1.6) { rock(x - 0.1, 0, Z0 - 0.3 - r() * 0.3, x + 1.7, RH - r() * 0.5, Z0 + 0.9); rock(x - 0.1, 0, Z1 - 0.9, x + 1.7, RH - r() * 0.5, Z1 + 0.3 + r() * 0.3); }
+      for (let z = Z0 + 0.6; z < Z1 - 0.6; z += 1.5) rock(X1 - 0.9, 0, z - 0.1, X1 + 0.3 + r() * 0.3, RH - r() * 0.4, z + 1.6);
+      rock(X0 - 0.3, 0, Z0 + 0.6, X0 + 0.9, RH - 0.2, gz - 1.1); rock(X0 - 0.3, 0, gz + 1.1, X0 + 0.9, RH - 0.3, Z1 - 0.6);
+      rock(X0 - 0.4, 2.3, gz - 1.4, X0 + 1.0, RH, gz + 1.4);                                     // arch over the entrance
+      rock(X0 - 0.2, RH - 0.5, Z0 - 0.2, X1 + 0.2, RH + 0.4, Z1 + 0.2); rock(X0 + 1.2, RH + 0.3, Z0 + 0.8, X1 - 1.0, RH + 1.1, Z1 - 0.8);
+      // the "skull": two dark eye sockets and a nose above the entrance
+      for (const dz of [-0.95, 0.95]) { m.cbox(X0 - 0.42, RH - 0.45, gz + dz, 0.08, 0.78, 0.82, 'black', { solid: false, bevel: 0.3 }); m.cbox(X0 - 0.47, RH - 0.2, gz + dz, 0.04, 0.16, 0.16, 'glow_warm', { solid: false, bevel: 0.06 }); }
+      m.cbox(X0 - 0.45, 2.62, gz, 0.06, 0.34, 0.34, 'black', { solid: false, bevel: 0.12 });
+      for (let i = 0; i < 6; i++) m.box(X0 - 0.48, 2.06, gz - 1.0 + i * 0.34 + 0.03, X0 - 0.3, 2.32, gz - 1.0 + (i + 1) * 0.34 - 0.03, 'white', { solid: false, bevel: 0.05, c: '#e8dfc8' });
+      for (let i = 0; i < 16; i++) {                                                               // boulders to break up the outline
+        const side = i % 4, w = 0.9 + r() * 1.4, h = 0.8 + r() * 1.5;
+        let x, z;
+        if (side === 0) { x = X0 + 1.2 + r() * (X1 - X0 - 1.6); z = Z0 - 0.2; } else if (side === 1) { x = X0 + 1.2 + r() * (X1 - X0 - 1.6); z = Z1 + 0.2; }
+        else if (side === 2) { x = X1 + 0.3; z = Z0 + r() * (Z1 - Z0); } else { x = X0 + 1.5 + r() * (X1 - X0 - 3); z = Z0 + 1 + r() * (Z1 - Z0 - 2); }
+        const y = side === 3 ? RH + 0.3 + r() * 0.5 : r() < 0.5 ? 0 : RH - 0.8 - r() * 0.6;
+        rock(x - w / 2, y, z - w / 2, x + w / 2, y + h, z + w / 2);
+      }
+      m.box(X0 + 0.9, 0.12, Z0 + 0.9, X1 - 0.9, 0.14, Z1 - 0.9, 'sand', { solid: false });
+      m.doorZones.push({ x0: X0 - 0.8, x1: X0 + 1.4, z0: gz - 1.1, z1: gz + 1.1, y: 0 });
+      m.prop('treasure_open', X1 - 1.6, gz, -Math.PI / 2); m.prop('gold_pile', X1 - 1.7, gz - 1.3, 0.4); m.prop('gold_pile', X1 - 1.5, gz + 1.4, 2.0);
+      m.prop('skull', X0 + 2.2, Z0 + 1.3, 0.6); m.prop('tiki_torch', X0 + 1.3, Z0 + 1.2, 0); m.prop('tiki_torch', X0 + 1.3, Z1 - 1.2, 0);
+      m.lights.push({ x: X0 + 1.3, y: 2.0, z: gz, c: '#ff8a3a', k: 1.2, r: 7, flicker: true }, { x: X1 - 1.8, y: 1.4, z: gz, c: '#ffcf6a', k: 0.8, r: 5 });
+      m.scatter(['treasure_chest', 'rum_barrel', 'ship_crate', 'cannonballs', 'skull', 'message_bottle', 'rope_coil', 'lantern', 'wood_barrel'], X0 + 1.0, Z0 + 1.0, X1 - 1.0, Z1 - 1.0, 7, { maxY: 1.5 });
+    }
     // ---- beach clutter
     for (const [x, z] of [[-22, -4], [-6, 20], [16, 18], [20, -2], [8, 14], [-20, 16], [14, 5], [22, 10]]) m.prop('palm_tree', x, z, r() * 6, { fixed: true });
     m.prop('beach_umbrella', 6, 8, 0.2); m.prop('sand_castle', 9, 10, 0.3); m.prop('beach_ball_small', 4, 9); m.prop('cooler', 7, 9.8, 0.6); m.prop('camp_chair', 5, 7, 0.4);
