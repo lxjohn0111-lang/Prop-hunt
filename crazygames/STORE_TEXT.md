@@ -34,7 +34,7 @@ Teams swap every round, so everyone gets to hide and to seek. After a match, vot
 - Lunar Base Kappa (low gravity!)
 - Camp Whispering Pines
 
-Earn XP and coins every round to level up. Spend them on 10 hunter suits, 10 hats and 9 gun paints, and try them on in the hunters' ready room while the props hide. Bots fill every match, so a round starts right away. Your progress is saved automatically.
+Every round earns XP and coins. Level up and unlock 10 hunter suits, 10 hats and 9 gun paints, then try them on in the hunters' ready room while the props hide. Bots fill every match, so a round starts right away. Your progress is saved automatically.
 
 **Features**
 - Turn into hundreds of everyday objects

@@ -269,7 +269,9 @@ body.softlock, body.softlock #c { cursor: none; }
 body.uimode, body.uimode #c { cursor: grab; } body.uimode #c:active { cursor: grabbing; }
 .touch #ammo { right: auto; left: 150px; bottom: 8px; padding: 4px 12px; } .touch #ammo .ammo b { font-size: 1.8em; }
 
-/* portrait screens: the outfit panel sits along the bottom, under the hunter */
+/* portrait screens: the outfit panel sits along the bottom, under the hunter; the kill feed drops below the
+   round timer instead of running into it */
 @media (max-aspect-ratio: 1/1) {
+  #killfeed { top: calc(16px + 5em); }
   #dress, .touch #dress { top: auto; bottom: 10px; left: 50%; right: auto; transform: translateX(-50%); width: min(92vw, 380px); max-height: 42vh; overflow-y: auto; animation: none; }
 }
