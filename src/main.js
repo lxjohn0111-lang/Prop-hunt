@@ -4,23 +4,24 @@ import './client/style.css';
 import { Renderer } from './engine/renderer.js';
 import { initMaterials } from './engine/materials.js';
 import { initSDK, sdk } from './client/sdk.js';
-import { loadProfile, Profile, saveProfile, cosmetics } from './client/progress.js';
-import { Input } from './client/input.js';
+import { loadProfile, Profile, saveProfile, cosmetics, holdSaves } from './client/progress.js';
+import { Input, touchDevice } from './client/input.js';
 import { HUD } from './client/hud.js';
 import { Menu } from './client/menu.js';
 import { Game } from './client/game.js';
 import { connect, LocalNet } from './client/net.js';
-import { initAudio, resumeAudio, applyVolumes, Audio } from './client/audio.js';
+import { initAudio, resumeAudio, applyVolumes, setPlatformMuted, Audio } from './client/audio.js';
 
 const canvas = document.getElementById('c');
 const hud = new HUD();
 hud.loading(true, 'Loading', 'Polishing the props…', 0.05);
 
+let TOUCH = false;
 function pickQuality() {
   const S = Profile.settings;
   const qp = new URLSearchParams(location.search).get('q'); if (qp) return qp;
   if (S.quality && S.quality !== 'auto') return S.quality;
-  if (matchMedia('(pointer: coarse)').matches) return 'low';
+  if (TOUCH) return 'low';
   let r = '';
   try { const gl = document.createElement('canvas').getContext('webgl'); const ext = gl && gl.getExtension('WEBGL_debug_renderer_info'); r = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : ''; } catch (e) { /* */ }
   if (/swiftshader|llvmpipe|software|basic render/i.test(r)) return 'low';
@@ -35,20 +36,25 @@ function applyAudio() {
 const withTimeout = (p, ms, v) => Promise.race([p, new Promise((res) => setTimeout(() => res(v), ms))]);
 
 async function boot() {
-  await withTimeout(initSDK(), 4000, false);
+  await withTimeout(initSDK(), 25000, false);
   sdk.loadingStart();
   loadProfile();
   hud.loading(true, undefined, undefined, 0.25);
   const cgName = await withTimeout(sdk.username(), 1500, null);
   if (cgName) { Profile.name = String(cgName).slice(0, 16); saveProfile(); }
 
+  const dev = sdk.deviceType();
+  TOUCH = dev ? dev !== 'desktop' : touchDevice();
   const R = new Renderer(canvas);
   R.setQuality(pickQuality());
   initMaterials();
-  const input = new Input(canvas);
+  const input = new Input(canvas, { touch: TOUCH });
   initAudio(); applyAudio();
+  // CrazyGames' mute setting overrides the in-game volume
+  setPlatformMuted(!!sdk.settings().muteAudio); sdk.onSettings((st) => setPlatformMuted(!!(st && st.muteAudio)));
+  // iOS suspends audio when the app is interrupted: resume on the next tap (touchend/click count as a gesture there)
   const unlockAudio = () => resumeAudio();
-  addEventListener('pointerdown', unlockAudio); addEventListener('keydown', unlockAudio); addEventListener('touchstart', unlockAudio);
+  for (const ev of ['pointerdown', 'keydown', 'touchstart', 'touchend', 'click']) addEventListener(ev, unlockAudio);
 
   let unlockT = 0;
   const hello = (room) => ({ name: Profile.name, cos: cosmetics(), room: room || undefined });
@@ -88,6 +94,14 @@ async function boot() {
     catch (e) { hud.toast('Invite link: ' + link, 'gold'); }
   }
   sdk.onJoinRoom((p) => { if (p && p.room) startMatch(p.room); });
+  // a guest logged in to CrazyGames mid-game: the SDK swaps in their account's save, so re-read it
+  sdk.onLogin((user) => {
+    loadProfile(true);
+    if (user && user.username) Profile.name = String(user.username).slice(0, 16);
+    holdSaves(false); saveProfile();
+    applyAudio(); game.setCosmetics(); game.setName(Profile.name);
+    if (menu.open) menu.render();
+  }, () => holdSaves(true));
 
   // pause menu whenever the player leaves gameplay
   input.onUnlock = () => { unlockT = performance.now(); if (!game.attract && !menu.open) { menu.show('pause'); sdk.gameplayStop(); } };

@@ -15,16 +15,20 @@ function loadScript(src, timeout = 5000) {
 
 export async function initSDK() {
   try {
-    await loadScript('https://sdk.crazygames.com/crazygames-sdk-v3.js');
+    await loadScript('https://sdk.crazygames.com/crazygames-sdk-v3.js', 8000);
     const sdk = window.CrazyGames.SDK;
-    await sdk.init();
+    // init preloads the player's saved data; wait for it (but never hang the game on it)
+    await Promise.race([sdk.init(), new Promise((res, rej) => setTimeout(() => rej(new Error('sdk init timeout')), 15000))]);
     S.sdk = sdk; S.env = sdk.environment || 'crazygames'; S.ready = S.env !== 'disabled';
+    S.data0 = S.ready ? sdk.data : null;
     try { sdk.game.addSettingsChangeListener && sdk.game.addSettingsChangeListener((st) => S.listeners.forEach((f) => f(st))); } catch (e) { /* ignore */ }
   } catch (e) {
-    S.ready = false;
+    S.ready = false; S.sdk = null;
   }
   return S.ready;
 }
+// the data module, when the game runs on CrazyGames (or localhost with the SDK); it is replaced after a login
+const dataMod = () => { try { return S.ready && S.sdk && !S.dataOff ? S.sdk.data || null : null; } catch (e) { return null; } };
 const g = () => (S.ready && S.sdk ? S.sdk.game : null);
 
 export const sdk = {
@@ -68,12 +72,35 @@ export const sdk = {
     try { if (S.ready && S.sdk.user) { const u = await S.sdk.user.getUser(); if (u && u.username) return u.username; } } catch (e) { /* */ }
     return null;
   },
+  // device type from CrazyGames system info ('desktop' | 'tablet' | 'mobile'), null off CrazyGames
+  deviceType() { try { const t = S.ready && S.sdk.user && S.sdk.user.systemInfo && S.sdk.user.systemInfo.device && S.sdk.user.systemInfo.device.type; return t || null; } catch (e) { return null; } },
+  // saves: on CrazyGames only the data module is used (it keeps guest saves itself and syncs them to the
+  // player's account); localStorage is the fallback everywhere else
+  get usesDataModule() { return !!dataMod(); },
   getItem(k) {
-    try { if (S.ready && S.sdk.data) { const v = S.sdk.data.getItem(k); if (v !== null && v !== undefined) return v; } } catch (e) { /* */ }
+    const d = dataMod();
+    if (d) { try { return d.getItem(k); } catch (e) { console.warn('[save] data module unavailable, using local storage:', e && (e.code || e.message)); S.dataOff = true; } }
     try { return localStorage.getItem(k); } catch (e) { return null; }
   },
   setItem(k, v) {
-    try { if (S.ready && S.sdk.data) S.sdk.data.setItem(k, v); } catch (e) { /* */ }
+    const d = dataMod();
+    if (d) { try { d.setItem(k, v); return; } catch (e) { console.warn('[save] data module unavailable, using local storage:', e && (e.code || e.message)); S.dataOff = true; } }
     try { localStorage.setItem(k, v); } catch (e) { /* */ }
+  },
+  // a guest logged in: the SDK swaps in the account's saved data; wait for that swap, then call fn(user)
+  onLogin(fn, before) {
+    try {
+      if (!S.ready || !S.sdk.user || !S.sdk.user.addAuthListener) return;
+      S.sdk.user.addAuthListener((user) => {
+        if (!user) return;
+        before && before();
+        const t0 = performance.now();
+        const wait = () => {
+          let swapped = false; try { swapped = S.sdk.data !== S.data0; } catch (e) { /* */ }
+          if (swapped || performance.now() - t0 > 6000) { try { S.data0 = S.sdk.data; } catch (e) { /* */ } fn(user); } else setTimeout(wait, 100);
+        };
+        wait();
+      });
+    } catch (e) { /* */ }
   },
 };

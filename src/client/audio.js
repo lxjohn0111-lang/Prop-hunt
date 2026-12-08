@@ -24,7 +24,9 @@ export function applyVolumes() {
   A.sfx.gain.setTargetAtTime(A.vol.sfx, t, 0.05);
   A.music.gain.setTargetAtTime(A.vol.music * 0.5, t, 0.2);
 }
-export function setMuted(m) { A.muted = m; applyVolumes(); }
+// muted while an ad plays, and while the CrazyGames "mute audio" setting is on (that one always wins)
+export function setMuted(m) { A.adMuted = m; A.muted = !!(A.adMuted || A.platMuted); applyVolumes(); }
+export function setPlatformMuted(m) { A.platMuted = !!m; A.muted = !!(A.adMuted || A.platMuted); applyVolumes(); }
 export function setListener(x, y, z, yaw) {
   A.listener = { x, y, z };
   if (!A.ctx) return;

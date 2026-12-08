@@ -20,6 +20,7 @@ import { FX } from './fx.js';
 import { sfx, taunt as tauntSfx, playMusic, setIntensity, setListener, setMuted } from './audio.js';
 import { Profile, addXP, saveProfile, xpForLevel, cosmetics, buy, owns, price } from './progress.js';
 import { sdk } from './sdk.js';
+import { serverUrl } from './net.js';
 import { esc } from './hud.js';
 import { Tutorial } from './tutorial.js';
 
@@ -105,7 +106,7 @@ export class Game {
     for (const n of this.nades) n.obj.removeFromParent();
     this.reset();
     this.net = net; this.left = false; this.attract = false;
-    this.hud.badge(net.offline ? '<span class="off">OFFLINE · BOTS</span>' : '');
+    this.hud.badge(net.offline && serverUrl() ? '<span class="off">OFFLINE · BOTS</span>' : ''); // only when a server was expected
   }
   leave() {
     this.left = true; this.attract = true;
@@ -550,7 +551,7 @@ export class Game {
     });
     if (played) sfx(won ? 'win' : 'lose');
     if (r.levels) { setTimeout(() => { sfx('levelup'); this.hud.toast(`<b>LEVEL UP!</b> Level ${Profile.level} · +100 coins`, 'gold'); }, 900); }
-    if (won || Profile.level > lvl0) sdk.happytime();
+    if (Profile.level > lvl0) sdk.happytime(); // the site celebrates level-ups only (kept special)
     // reveal where surviving props were hiding
     if (this.fx) for (const e of this.ents.values()) if (e.alive && e.team === TEAM.PROP && e.obj) this.fx.sparks(e.obj.position.x, e.obj.position.y + 0.5, e.obj.position.z, 10, '#ffd23f');
   }
@@ -1057,12 +1058,15 @@ export class Game {
         const D = this.dress, f = DRESS_CATS[D.cat].focus, a = D.face + D.orbit;
         const tx = b.x + Math.cos(D.face) * f.x, ty = b.y + f.y, tz = b.z - Math.sin(D.face) * f.x;
         const dx = -Math.sin(a), dz = -Math.cos(a), dy = 0.12;
-        const hit = this.world.raycast(tx, ty, tz, dx, dy, dz, f.d + 0.3, {});
-        const d = hit ? Math.max(0.5, hit.t - 0.25) : f.d;
+        const hit = this.world.raycast(tx, ty, tz, dx, dy, dz, f.d * 1.25 + 0.3, {});
+        const fd = f.d * (cam.aspect < 1 ? 1.25 : 1); // portrait: step back so the panel below doesn't crowd the hunter
+        const d = hit ? Math.max(0.5, Math.min(fd, hit.t - 0.25)) : fd;
         D.camD = D.camD === null ? d : D.camD + (d - D.camD) * Math.min(1, dt * 6);
         cam.position.set(tx + dx * D.camD, ty + dy * D.camD, tz + dz * D.camD);
-        const off = D.camD * (this.input.isTouch ? 0.42 : 0.3);  // the panel sits on the right
-        cam.lookAt(tx + dz * off, ty, tz - dx * off);
+        if (cam.aspect < 1) { cam.lookAt(tx, ty - D.camD * 0.2, tz); } else { // portrait: the panel sits below, the hunter above it
+          const off = D.camD * (this.input.isTouch ? 0.42 : 0.3);  // the panel sits on the right
+          cam.lookAt(tx + dz * off, ty, tz - dx * off);
+        }
         fov = 50;
       }
     } else if (M.alive && M.team === TEAM.PROP) {
@@ -1092,8 +1096,11 @@ export class Game {
     }
     const sh = this.fx ? this.fx.shake : 0;
     if (sh > 0.001) { cam.position.x += (Math.random() - 0.5) * sh * 0.08; cam.position.y += (Math.random() - 0.5) * sh * 0.08; cam.rotation.z += (Math.random() - 0.5) * sh * 0.02; }
-    if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 14); }
     cam.aspect = innerWidth / Math.max(1, innerHeight);
+    // portrait screens: widen the vertical FOV so the view isn't a narrow slit side to side
+    // (keeps at least ~64 degrees across, scaled with aiming zoom)
+    if (cam.aspect < 1) { const hMin = 64 * fov / S.fov * Math.PI / 180; if (2 * Math.atan(Math.tan(fov * Math.PI / 360) * cam.aspect) < hMin) fov = Math.min(95, 2 * Math.atan(Math.tan(hMin / 2) / cam.aspect) * 180 / Math.PI); }
+    if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 14); }
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
     setListener(cam.position.x, cam.position.y, cam.position.z, this.yaw);

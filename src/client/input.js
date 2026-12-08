@@ -1,13 +1,16 @@
 // Keyboard + mouse (pointer lock) + touch controls. Touch maps onto the same virtual key codes.
+export const touchDevice = () => matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches);
 export class Input {
-  constructor(canvas) {
+  constructor(canvas, opts = {}) {
     this.canvas = canvas;
     this.keys = new Set(); this.hits = new Set();
     this.dx = 0; this.dy = 0; this.wheel = 0;
     this.m0 = false; this.m2 = false; this.m0hit = false; this.m2hit = false;
     this.enabled = true;
     this.soft = false; this.softOn = false; this.everLocked = false;
-    this.isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window && navigator.maxTouchPoints > 0;
+    // touch controls: CrazyGames' own device detection when available (a touchscreen laptop is still a desktop),
+    // else the primary pointer
+    this.isTouch = typeof opts.touch === 'boolean' ? opts.touch : touchDevice();
     this.move = { x: 0, y: 0 };
     addEventListener('keydown', (e) => {
       if (e.repeat) return;

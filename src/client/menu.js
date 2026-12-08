@@ -4,6 +4,7 @@ import { Profile, saveProfile, buy, SKIN_PRICE, HAT_PRICE, FINISH_PRICE, xpForLe
 import { SKINS, HATS, FINISHES } from './characters.js';
 import { sfx } from './audio.js';
 import { esc } from './hud.js';
+import { serverUrl } from './net.js';
 
 export const HAT_ICON = ['🧢', '⛑️', '🧶', '🤠', '👑', '🔶', '🚁', '👨‍🍳', '🎩', '⚔️'];
 
@@ -24,8 +25,8 @@ export class Menu {
     let body = '';
     if (this.tab === 'main') {
       body = inMatch
-        ? `<div class="mrow"><button class="btn big go" data-a="resume">▶ RESUME</button><button class="btn gold" data-a="invite">✉ Invite friends</button><button class="btn ghost" data-a="leave">Leave match</button></div>`
-        : `<div class="mrow"><button class="btn big go" data-a="play">▶ PLAY NOW</button><button class="btn gold" data-a="invite">✉ Play with friends</button></div><p style="opacity:.8">Jump into a match instantly — if the lobby doesn't fill up in 10 seconds, bots join so you're never waiting.</p>`;
+        ? `<div class="mrow"><button class="btn big go" data-a="resume">▶ RESUME</button>${serverUrl() ? '<button class="btn gold" data-a="invite">✉ Invite friends</button>' : ''}<button class="btn ghost" data-a="leave">Leave match</button></div>`
+        : `<div class="mrow"><button class="btn big go" data-a="play">▶ PLAY NOW</button>${serverUrl() ? '<button class="btn gold" data-a="invite">✉ Play with friends</button>' : ''}</div>`;
     } else if (this.tab === 'custom') {
       body = `<h3>Hunter suit</h3><div class="shopgrid">${SKINS.map((s, i) => { const own = P.skins.includes(i); return `<div class="shopitem ${P.skin === i ? 'on' : ''} ${own ? '' : 'locked'}" data-skin="${i}"><div class="sw" style="background:linear-gradient(135deg, ${s.suit} 55%, ${s.acc} 55%)"></div>${esc(s.name)}<div class="pr">${own ? (P.skin === i ? 'Equipped' : 'Owned') : '🪙 ' + SKIN_PRICE[i]}</div></div>`; }).join('')}</div>
         <h3>Hat</h3><div class="shopgrid">${HATS.map((h, i) => { const own = P.hats.includes(i); return `<div class="shopitem ${P.hat === i ? 'on' : ''} ${own ? '' : 'locked'}" data-hat="${i}"><div class="sw" style="font-size:34px;line-height:46px;background:rgba(255,255,255,.06)">${HAT_ICON[i]}</div>${esc(h)}<div class="pr">${own ? (P.hat === i ? 'Equipped' : 'Owned') : '🪙 ' + HAT_PRICE[i]}</div></div>`; }).join('')}</div>
